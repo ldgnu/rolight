@@ -38,6 +38,7 @@ import audio  # noqa: E402
 import usage  # noqa: E402
 import grafana  # noqa: E402
 import updates  # noqa: E402
+import acronis  # noqa: E402
 
 APP_ID = "io.github.ldgnu.Rolight"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -72,6 +73,7 @@ MODES = [
     ("d", "calendar", "Calendario", "x-office-calendar"),
     ("z", "grafana", "Grafana", "utilities-system-monitor"),
     ("j", "updates", "Actualizaciones", "system-software-update"),
+    ("l", "acronis", "Acronis", "document-save"),
 ]
 STAT_WORDS = ("cpu", "mem", "memoria", "ram", "temp", "temperatura", "disco", "disk", "bateria", "batería",
               "battery", "sistema", "stats", "procesos", "proc", "ventilador", "fan", "swap", "carga")
@@ -155,6 +157,8 @@ WORD_MODES = {"clima": "weather", "tiempo": "weather", "hora": "time", "ssh": "s
               "calendario": "calendar", "cal": "calendar", "fecha": "calendar", "dia": "calendar",
               "grafana": "grafana", "alertas": "grafana", "alertasgrafana": "grafana",
               "actualizaciones": "updates", "updates": "updates", "actualizar": "updates",
+              "acronis": "acronis", "backup": "acronis", "backups": "acronis",
+              "respaldos": "acronis", "respaldosacronis": "acronis",
               "buscar": "files", "archivos": "files", "archivo": "files"}
 # palabras que, escritas en la búsqueda general, sugieren entrar al modo
 MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files",
@@ -170,7 +174,8 @@ MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files"
               "usage": "consumo tokens cuota límites limite claude opencode suscripción suscripcion",
               "calendar": "calendario fecha dia mes",
               "grafana": "grafana alertas monitoreo",
-              "updates": "actualizaciones paquetes apt pacman"}
+              "updates": "actualizaciones paquetes apt pacman",
+              "acronis": "acronis backups respaldos vmware"}
 KANSHI_CONFIG = os.path.expanduser("~/.config/kanshi/config")
 MONITOR_SCRIPTS = os.path.expanduser("~/.config/sway/scripts")
 
@@ -930,6 +935,14 @@ class Rolight:
         self.card.set_markup(markup or "")
         self.card_scroll.set_visible(bool(markup))
         self.sep2.set_visible(bool(markup) and self.scroll.get_visible())
+        if markup:
+            GLib.idle_add(self._card_top)
+
+    def _card_top(self):
+        adj = self.card_scroll.get_vadjustment()
+        if adj:
+            adj.set_value(0)
+        return False
 
     def default_footer(self):
         if self.mode:
@@ -1135,6 +1148,7 @@ class Rolight:
             "calendar": "Calendario del mes",
             "grafana": "Alertas activas de Grafana",
             "updates": "Paquetes pendientes",
+            "acronis": "Backups de VMware en Acronis",
         }[self.mode]
 
     @staticmethod
@@ -1658,6 +1672,33 @@ class Rolight:
         run_bg(updates.list_updates,
                lambda r: (None if isinstance(r, Exception)
                           else self.sys_cache.__setitem__("updates", r), self.update()))
+        return False
+
+    def mode_acronis(self, q):
+        def show(res):
+            if isinstance(res, Exception):
+                self.render([], f"<span foreground='#F9E2AF'>Acronis: "
+                                f"{GLib.markup_escape_text(str(res))}</span>")
+                return
+            url = (res.get("url") or "").rstrip("/")
+            dash = res.get("dashboard") or "acronis-backup-status"
+            items = [
+                Item("Abrir dashboard de Acronis", "backup status en Grafana", "web-browser",
+                     lambda: core.open_url(f"{url}/d/{dash}"), "Acronis"),
+                Item("Actualizar ahora", "vuelve a consultar los backups", "view-refresh",
+                     self._acronis_refresh, "Acronis"),
+            ]
+            self.render(items, acronis.card_markup(res),
+                        "backups de VMware · ↵ abrir · Esc cerrar")
+
+        self.async_mode("acronis", acronis.fetch, show, loading="Consultando Acronis…")
+
+    def _acronis_refresh(self):
+        self.sys_cache.pop("acronis", None)
+        self.render([], "<span alpha='60%'>Actualizando…</span>")
+        run_bg(lambda: acronis.fetch(force=True),
+               lambda r: (None if isinstance(r, Exception)
+                          else self.sys_cache.__setitem__("acronis", r), self.update()))
         return False
 
     def mode_grafana(self, q):

@@ -1,0 +1,103 @@
+/* Fragmento de style-sway.css para los módulos de roligh */
+#custom-claude, #custom-opencode, #custom-sistema, #custom-updates, #custom-temp, #custom-disco,
+#custom-ssh, #custom-vpn, #custom-clima, #custom-grafana, #custom-acronis, #battery, #network, #custom-notifs, #custom-buscar,
+#custom-control, #custom-ia, #clock {
+  padding: 0 10px;
+  margin: 3px 3px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.05);
+}
+#custom-updates:hover, #custom-ssh:hover, #custom-vpn:hover, #custom-clima:hover, #battery:hover, #network:hover,
+#custom-notifs:hover, #custom-buscar:hover, #custom-control:hover, #custom-ia:hover, #clock:hover,
+#custom-logo:hover { background: rgba(255, 255, 255, 0.10); }
+
+/* íconos sueltos (batería, wifi, buscar, control, IA): un poco más grandes, como en macOS */
+#battery, #network, #custom-vpn, #custom-buscar, #custom-control, #custom-ia { font-size: 16px; padding: 0 8px; }
+#battery.critico { color: #F8747E; font-size: 13.5px; }
+
+/* campanita de notificaciones: el número chico al lado, roja si hay alguna crítica sin ver */
+#custom-notifs { font-size: 15px; padding: 0 8px; }
+#custom-notifs.nuevas { color: #F2F2F4; }
+#custom-notifs.criticas { color: #FF9AA2; }
+
+/* consumo de IA: dos píldoras con logo y tinte según el peor límite (verde → rojo) */
+#custom-claude, #custom-opencode {
+  padding: 0 11px 0 28px;
+  margin: 3px 3px;
+  border-radius: 8px;
+  background-color: rgba(255, 255, 255, 0.06);
+  background-repeat: no-repeat;
+  background-position: 9px center;
+  background-size: 14px 14px;
+  font-size: 14px;
+}
+#custom-claude { background-image: url("/home/jsolis/.config/rolight/assets/ai/claude.png"); }
+#custom-opencode { background-image: url("/home/jsolis/.config/rolight/assets/ai/opencode.png"); }
+#custom-claude.low, #custom-opencode.low { background-color: rgba(166, 227, 161, 0.10); }
+#custom-claude.mid, #custom-opencode.mid { background-color: rgba(249, 226, 175, 0.12); }
+#custom-claude.high, #custom-opencode.high { background-color: rgba(245, 169, 127, 0.14); }
+#custom-claude.critical, #custom-opencode.critical { background-color: rgba(248, 116, 126, 0.16); }
+#custom-claude.error, #custom-opencode.error { background-color: rgba(255, 255, 255, 0.03); }
+#custom-claude:hover, #custom-opencode:hover { background-color: rgba(255, 255, 255, 0.14); }
+
+/* izquierda: logo de Ubuntu (menú del sistema), escritorios y la app con foco en negrita */
+#custom-logo { font-size: 17px; padding: 0 12px 0 14px; margin: 3px 0; border-radius: 5px; color: #F2F2F4; }
+#window, #window label { font-weight: 800; }
+#window { padding: 0 12px 0 10px; }
+window#waybar.empty #window { padding: 0; }
+
+#clock { margin-right: 6px; }
+
+/* iconos reales (FortiClient, actualizaciones, clima y calendario) */
+#custom-vpn, #custom-updates, #custom-clima, #clock {
+  background-repeat: no-repeat;
+  background-position: 8px center;
+  background-size: 14px 14px;
+  padding-left: 27px;
+  border-radius: 7px;
+}
+#custom-vpn { background-image: url("/home/jsolis/.config/rolight/assets/icons/forticlient.png"); background-color: rgba(255, 255, 255, 0.06); }
+#custom-vpn.conectada { background-color: rgba(166, 227, 161, 0.12); }
+#custom-vpn.desconectada { opacity: 0.5; }
+#custom-updates { background-image: url("/home/jsolis/.config/rolight/assets/icons/system-software-update.png"); }
+#custom-clima { background-image: url("/home/jsolis/.config/rolight/assets/icons/weather.png"); }
+#clock { background-image: url("/home/jsolis/.config/rolight/assets/icons/calendar.png"); }
+#custom-vpn { background-size: 15px 15px; background-position: 8px center; padding-left: 28px; }
+
+/* monitor del sistema: centrado, píldora con tinte según lo peor */
+#custom-sistema { font-size: 13.5px; }
+#custom-sistema.low { background-color: rgba(255, 255, 255, 0.05); }
+#custom-sistema.high { background-color: rgba(245, 169, 127, 0.14); }
+#custom-sistema.critical { background-color: rgba(248, 116, 126, 0.18); }
+#custom-sistema:hover { background-color: rgba(255, 255, 255, 0.14); }
+
+/* clima: color según el estado */
+#custom-clima.clima-sol { color: #F9E2AF; background-color: rgba(249, 226, 175, 0.10); }
+#custom-clima.clima-nublado { color: #C3CBD6; background-color: rgba(195, 203, 214, 0.09); }
+#custom-clima.clima-lluvia { color: #74A8E8; background-color: rgba(116, 168, 232, 0.12); }
+#custom-clima.clima-tormenta { color: #C39BE8; background-color: rgba(195, 155, 232, 0.14); }
+#custom-clima.clima-nieve { color: #9BE8E0; background-color: rgba(155, 232, 224, 0.12); }
+#custom-clima.clima-niebla { color: #A8B0BA; background-color: rgba(168, 176, 186, 0.10); }
+
+/* VPN: icono y tinte según conectada o no */
+#custom-vpn.conectada { background-image: url("/home/jsolis/.config/rolight/assets/icons/forticlient-on.png"); background-color: rgba(166, 227, 161, 0.10); }
+#custom-vpn.desconectada { background-image: url("/home/jsolis/.config/rolight/assets/icons/forticlient-off.png"); background-color: rgba(255, 255, 255, 0.03); opacity: 0.75; }
+
+/* Grafana: alertas activas (verde = OK) */
+#custom-grafana {
+  background-image: url("/home/jsolis/.config/rolight/assets/icons/grafana.png");
+  background-repeat: no-repeat;
+  background-position: 8px center;
+  background-size: 14px 14px;
+  padding-left: 27px;
+}
+#custom-grafana.ok { color: #A6E3A1; background-color: rgba(166, 227, 161, 0.10); }
+#custom-grafana.warning { color: #F9E2AF; background-color: rgba(249, 226, 175, 0.12); }
+#custom-grafana.critical { color: #F8747E; background-color: rgba(248, 116, 126, 0.16); }
+#custom-grafana.error { opacity: 0.6; }
+#custom-updates.updates { color: #F9E2AF; background-color: rgba(249, 226, 175, 0.10); }
+
+/* Acronis: cobertura de backups (verde si está todo bien, ámbar si hay fallos) */
+#custom-acronis.ok { color: #A6E3A1; background-color: rgba(166, 227, 161, 0.10); }
+#custom-acronis.warning { color: #F9E2AF; background-color: rgba(249, 226, 175, 0.10); }
+#custom-acronis.error { opacity: 0.6; }

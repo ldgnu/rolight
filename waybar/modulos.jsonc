@@ -1,0 +1,75 @@
+// Módulos de waybar para roligh (copiar en modulos-sway.jsonc)
+{
+  "custom/grafana": {
+    // alertas activas de Grafana (lo más importante); token en ~/.config/rolight/grafana.env
+    "exec": "python3 ~/.config/rolight/grafana.py waybar",
+    "return-type": "json",
+    "interval": 60,
+    "escape": false,
+    "tooltip": true,
+    "on-click": "~/.config/rolight/rolight grafana",
+    "on-click-right": "python3 ~/.config/rolight/grafana.py open",
+    "signal": 15
+  },
+  "custom/acronis": {
+    // backups de VMware: cobertura, fallos, alertas y último reporte
+    "exec": "python3 ~/.config/rolight/acronis.py waybar",
+    "return-type": "json",
+    "interval": 120,
+    "escape": false,
+    "tooltip": true,
+    "on-click": "~/.config/rolight/rolight acronis",
+    "on-click-right": "python3 ~/.config/rolight/acronis.py open",
+    "signal": 17
+  },
+  "custom/sistema": {
+    // CPU, RAM y temperatura. El tooltip trae disco, swap, sensores y batería;
+    // el click abre el modo Sistema de rolight (en vivo + procesos).
+    "exec": "python3 ~/.config/rolight/system.py waybar",
+    "return-type": "json",
+    "interval": 3,
+    "escape": false,
+    "tooltip": true,
+    "on-click": "~/.config/rolight/rolight stats"
+  },
+  "custom/claude": {
+    // consumo de la suscripción de Claude Code: 5 h (sesión) y semana.
+    // El endpoint interno limita peticiones: 300 s y caché de 4 min.
+    "exec": "python3 ~/.config/rolight/usage.py waybar claude",
+    "return-type": "json",
+    "interval": 300,
+    "escape": false,
+    "tooltip": true,
+    "on-click": "~/.config/rolight/rolight usage",
+    "on-scroll-up": "python3 ~/.config/rolight/usage.py refresh >/dev/null && pkill -RTMIN+13 waybar",
+    "signal": 13
+  },
+  "custom/opencode": {
+    // OpenCode Go si hay key viva; si no, los tokens que registró la CLI.
+    "exec": "python3 ~/.config/rolight/usage.py waybar opencode",
+    "return-type": "json",
+    "interval": 120,
+    "escape": false,
+    "tooltip": true,
+    "on-click": "~/.config/rolight/rolight usage",
+    "on-scroll-up": "python3 ~/.config/rolight/usage.py refresh >/dev/null && pkill -RTMIN+14 waybar",
+    "signal": 14
+  },
+  "custom/updates": {
+    "exec": "python3 ~/.config/rolight/updates.py waybar",
+    "return-type": "json",
+    "interval": 900,
+    "escape": false,
+    "tooltip": true,
+    "on-click": "~/.config/rolight/rolight updates",
+    "signal": 16
+  },
+  "custom/clima": {
+    "exec": "~/.scripts/barra.sh clima",
+    "return-type": "json",
+    "interval": 300,
+    "escape": false,
+    "tooltip": true,
+    "on-click": "~/.config/rolight/rolight weather"
+  },
+}

@@ -107,6 +107,14 @@ def fetch(force=False):
         return res
 
     uid = _prom_uid(url, token)
+    res["ds"] = {"ok": False, "status": "sin datasource", "message": "no hay Prometheus"}
+    if uid:
+        try:
+            h = _get(url, token, f"/api/datasources/uid/{uid}/health", timeout=8)
+            res["ds"] = {"ok": h.get("status") == "OK", "status": h.get("status", ""),
+                         "message": h.get("message", "")}
+        except Exception as e:  # noqa: BLE001
+            res["ds"] = {"ok": False, "status": "error", "message": str(e)}
     try:
         if uid:
             # Prometheus es la fuente real de las reglas de alerta de este Grafana.
@@ -142,6 +150,13 @@ def fetch(force=False):
 
         if uid:
             try:
+                res["history7"] = _prom_range(url, token, uid,
+                                              'sum(ALERTS{alertstate="firing"})', 7)
+                res["history30"] = _prom_range(url, token, uid,
+                                               'sum(ALERTS{alertstate="firing"})', 30)
+            except Exception:
+                pass
+            try:
                 res["targets"] = int(_prom_query(url, token, uid, "count(up)"))
                 res["down"] = int(_prom_query(url, token, uid, "count(up==0)"))
                 res["certs"] = int(_prom_query(
@@ -163,6 +178,15 @@ def fetch(force=False):
 def waybar(res=None):
     res = res or fetch()
     host = res.get("url", "").replace("http://", "").replace("https://", "")
+    ds = res.get("ds") or {}
+    if not ds.get("ok", True):
+        msg = res.get("error") or ds.get("message") or ds.get("status") or ""
+        return {"text": f"<span foreground='{AMBER}'>sin datos</span>",
+                "tooltip": (f"<b>Grafana</b> <span {DIM}>· {host}</span>\n"
+                            f"<span foreground='{AMBER}'>Prometheus no responde</span>\n"
+                            f"<span {DIM}>{_esc(msg)}</span>\n"
+                            f"<span {DIM}>click: detalle en rolight</span>"),
+                "class": "warning"}
     if not res.get("ok"):
         return {"text": f"<span {DIM}>—</span>",
                 "tooltip": "Grafana: " + (res.get("error") or "sin datos"),
@@ -196,6 +220,8 @@ def waybar(res=None):
         if len(grupos) > 8:
             lines.append(f"<span {DIM}>… y {len(grupos) - 8} tipos más</span>")
         cls = "warning"
+    if res.get("history7"):
+        lines.append(f"<span {DIM}>alertas/día {_spark(res['history7'])}</span>")
     if res.get("targets"):
         extra = f"targets {res['targets']} · {down} caídos"
         if res.get("certs"):
@@ -203,6 +229,26 @@ def waybar(res=None):
         lines.append(f"<span {DIM}>{extra}</span>")
     lines.append(f"<span {DIM}>click: detalle en rolight · der: abrir Grafana</span>")
     return {"text": text, "tooltip": "\n".join(lines), "class": cls}
+
+
+def _prom_range(url, token, uid, expr, days):
+    import urllib.parse
+    end = int(time.time())
+    start = end - days * 86400
+    q = urllib.parse.urlencode({"query": expr, "start": start, "end": end, "step": 86400})
+    data = _prom_get(url, token, uid, "/api/v1/query_range?" + q, timeout=25)
+    res = (data.get("data") or {}).get("result") or []
+    vals = [float(v[1]) for v in (res[0].get("values") or [])] if res else []
+    if not vals:
+        return [0] * days
+    return [int(round(v)) for v in vals[-days:]]
+
+
+def _spark(vals):
+    chars = "▁▂▃▄▅▆▇█"
+    vals = [max(0, int(v)) for v in vals] or [0]
+    mx = max(vals) or 1
+    return "".join(chars[min(7, int(v / mx * 7))] for v in vals)
 
 
 def _within(iso, hours=48):
@@ -250,6 +296,13 @@ def card_markup(res):
                          f"<span {DIM}>{extra.lstrip(' · ')} · hace {g['ago']}</span>")
         if len(grupos) > 14:
             lines.append(f"<span {DIM}>… y {len(grupos) - 14} tipos más</span>")
+    if res.get("history7"):
+        lines.append("")
+        lines.append(f"<b>Alertas por día</b>  <span {DIM}>7 d</span>  "
+                     f"<span foreground='{AMBER}' font_family='SF Mono'>{_spark(res['history7'])}</span>")
+    if res.get("history30"):
+        lines.append(f"<span {DIM}>30 d</span>  "
+                     f"<span foreground='{AMBER}' font_family='SF Mono'>{_spark(res['history30'])}</span>")
     if res.get("targets"):
         lines.append(f"<span {DIM}>targets {res['targets']} · {res.get('down', 0)} caídos · "
                      f"{res.get('certs', 0)} certs ≤ 7 días</span>")
