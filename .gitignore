@@ -5,3 +5,9 @@ __pycache__/
 *.log
 lock.png
 local.py
+
+# credenciales locales (Grafana)
+grafana.env
+
+# backups con fecha
+*.bak-*

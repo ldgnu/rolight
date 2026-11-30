@@ -35,6 +35,9 @@ import core  # noqa: E402
 import music  # noqa: E402
 import notifs  # noqa: E402
 import audio  # noqa: E402
+import usage  # noqa: E402
+import grafana  # noqa: E402
+import updates  # noqa: E402
 
 APP_ID = "io.github.ldgnu.Rolight"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -65,6 +68,10 @@ MODES = [
     ("u", "music", "Música", "audio-x-generic"),
     ("n", "notifs", "Notificaciones", "preferences-system-notifications"),
     ("o", "audio", "Sonido", "audio-speakers"),
+    ("y", "usage", "Consumo IA", "utilities-system-monitor"),
+    ("d", "calendar", "Calendario", "x-office-calendar"),
+    ("z", "grafana", "Grafana", "utilities-system-monitor"),
+    ("j", "updates", "Actualizaciones", "system-software-update"),
 ]
 STAT_WORDS = ("cpu", "mem", "memoria", "ram", "temp", "temperatura", "disco", "disk", "bateria", "batería",
               "battery", "sistema", "stats", "procesos", "proc", "ventilador", "fan", "swap", "carga")
@@ -142,6 +149,12 @@ WORD_MODES = {"clima": "weather", "tiempo": "weather", "hora": "time", "ssh": "s
               "minitone": "music", "notif": "notifs", "notificaciones": "notifs", "dunst": "notifs",
               "audio": "audio", "sonido": "audio", "mic": "audio", "microfono": "audio", "micrófono": "audio",
               "pavucontrol": "audio", "codec": "audio",
+              "uso": "usage", "tokens": "usage", "consumo": "usage", "cuota": "usage",
+              "cuotas": "usage", "limites": "usage", "límites": "usage", "claude": "usage",
+              "opencode": "usage", "suscripcion": "usage", "suscripción": "usage",
+              "calendario": "calendar", "cal": "calendar", "fecha": "calendar", "dia": "calendar",
+              "grafana": "grafana", "alertas": "grafana", "alertasgrafana": "grafana",
+              "actualizaciones": "updates", "updates": "updates", "actualizar": "updates",
               "buscar": "files", "archivos": "files", "archivo": "files"}
 # palabras que, escritas en la búsqueda general, sugieren entrar al modo
 MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files",
@@ -153,7 +166,11 @@ MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files"
               "sessions": "sesiones claude opencode hermes agentes retomar",
               "music": "music musica música radio minitone reproducir escuchar jazz",
               "notifs": "notificaciones notifications avisos alertas dunst silenciar molestar",
-              "audio": "audio sonido volumen parlantes auriculares micrófono microfono mic placa codec"}
+              "audio": "audio sonido volumen parlantes auriculares micrófono microfono mic placa codec",
+              "usage": "consumo tokens cuota límites limite claude opencode suscripción suscripcion",
+              "calendar": "calendario fecha dia mes",
+              "grafana": "grafana alertas monitoreo",
+              "updates": "actualizaciones paquetes apt pacman"}
 KANSHI_CONFIG = os.path.expanduser("~/.config/kanshi/config")
 MONITOR_SCRIPTS = os.path.expanduser("~/.config/sway/scripts")
 
@@ -200,6 +217,19 @@ row:selected label { color: #ffffff; }
 }
 .footer { color: rgba(202, 204, 211, 0.4); font-size: 11px; padding: 6px 18px 9px 18px; }
 .brand { color: rgba(80, 164, 233, 0.75); font-size: 11px; font-weight: 700; padding: 6px 18px 9px 0; }
+.calpage { padding: 14px 22px 16px 22px; }
+.cal-title { color: #CACCD3; font-size: 15px; }
+.cal-hoy {
+  background: rgba(255, 255, 255, 0.08); border: none; box-shadow: none;
+  border-radius: 7px; padding: 3px 10px; color: #CACCD3; font-size: 12px;
+}
+.cal-hoy:hover { background: rgba(80, 164, 233, 0.35); color: #ffffff; }
+.cal-today { color: #CACCD3; font-size: 15px; padding-top: 4px; }
+calendar { background: transparent; color: #CACCD3; padding: 4px 0; }
+calendar:selected { background: #50A4E9; color: #ffffff; border-radius: 6px; }
+calendar.header { color: #9B9FA9; }
+calendar.button { color: #CACCD3; }
+calendar:indeterminate { color: rgba(202, 204, 211, 0.35); }
 """
 
 
@@ -670,6 +700,7 @@ class Rolight:
         self.pix_cache = {}
         self.ai_answer = ""
         self.ai_session = None
+        self.ai_image = None
         self.sessions_list = []
         self.confirm = None
         self._mute = False
@@ -760,6 +791,13 @@ class Rolight:
         self.card_scroll.set_max_content_height(320)
         self.card_scroll.add(self.card)
         panel.pack_start(self.card_scroll, False, False, 0)
+        # panel a medida (calendario, consumo IA): reemplaza tarjeta + lista
+        self.custom_scroll = Gtk.ScrolledWindow()
+        self.custom_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self.custom_scroll.set_propagate_natural_height(True)
+        self.custom_scroll.set_max_content_height(640)
+        self.custom_scroll.set_visible(False)
+        panel.pack_start(self.custom_scroll, False, False, 0)
         self.sep2 = self._sep()
         panel.pack_start(self.sep2, False, False, 0)
 
@@ -847,7 +885,7 @@ class Rolight:
         r.add(box)
         return r
 
-    def render(self, items, card=None, footer=None):
+    def render(self, items, card=None, footer=None, widget=None):
         self.items = items
         for child in self.listbox.get_children():
             self.listbox.remove(child)
@@ -857,16 +895,30 @@ class Rolight:
         first = self.listbox.get_row_at_index(0)
         if first:
             self.listbox.select_row(first)
-        self.scroll.set_visible(bool(items))
-        self.set_card(card)
+        custom = widget is not None
+        if custom:
+            for child in self.custom_scroll.get_children():
+                self.custom_scroll.remove(child)
+            self.custom_scroll.add(widget)
+            self.custom_scroll.show_all()
+        self.custom_scroll.set_visible(custom)
+        self.scroll.set_visible(bool(items) and not custom)
+        if custom:
+            self.card.set_markup("")
+            self.card_scroll.set_visible(False)
+            self.sep2.set_visible(False)
+        else:
+            self.set_card(card)
         self.footer.set_text(footer or self.default_footer())
-        self.footer_box.set_visible(bool(items) or bool(card))
+        self.footer_box.set_visible(bool(items) or bool(card) or custom)
         GLib.idle_add(self._fit)
 
     def _fit(self):
         """gtk-layer-shell no respeta resize(): fijamos el mínimo de cada scroll."""
-        for scroll, child, cap in ((self.scroll, self.listbox, 470), (self.card_scroll, self.card, 320)):
-            if scroll.get_visible():
+        custom_child = self.custom_scroll.get_child()
+        for scroll, child, cap in ((self.scroll, self.listbox, 470), (self.card_scroll, self.card, 320),
+                                   (self.custom_scroll, custom_child, 640)):
+            if scroll.get_visible() and child is not None:
                 _, nat = child.get_preferred_height_for_width(WIDTH)
                 scroll.set_min_content_height(min(nat, cap))
             else:
@@ -903,12 +955,25 @@ class Rolight:
             self.show()
 
     def show(self):
+        x = y = None
         try:
             outs = json.loads(subprocess.run(["swaymsg", "-t", "get_outputs"],
                                              capture_output=True, text=True, timeout=1).stdout)
-            h = next(o["rect"]["height"] for o in outs if o.get("focused"))
+            fo = next(o for o in outs if o.get("focused"))
+            h = fo["rect"]["height"]
+            x, y = fo["rect"]["x"], fo["rect"]["y"]
         except Exception:  # noqa: BLE001
             h = 1080
+        # con dos monitores, layer-shell puede quedarse en la salida equivocada:
+        # lo atamos a la salida que tiene el foco antes de mostrarlo
+        if x is not None and hasattr(GtkLayerShell, "set_monitor"):
+            disp = self.win.get_display()
+            for i in range(disp.get_n_monitors()):
+                m = disp.get_monitor(i)
+                g = m.get_geometry()
+                if g.x == x and g.y == y:
+                    GtkLayerShell.set_monitor(self.win, m)
+                    break
         GtkLayerShell.set_margin(self.win, GtkLayerShell.Edge.TOP, int(h * 0.2))
         self.reset()
         self.win.show_all()
@@ -1030,7 +1095,8 @@ class Rolight:
         if self.confirm:
             return self.render(self.confirm[1], self.confirm[0])
         getattr(self, f"mode_{mode or 'mixed'}")(q)
-        self.sep1.set_visible(bool(self.items) or self.card_scroll.get_visible())
+        self.sep1.set_visible(bool(self.items) or self.card_scroll.get_visible()
+                              or self.custom_scroll.get_visible())
 
     def placeholder(self):
         return {
@@ -1049,6 +1115,10 @@ class Rolight:
             "notifs": "Buscar en las notificaciones",
             "audio": "Salida, micrófono o codec…",
             "music": "Radio o género (jazz, tango…) · «yt …» busca en YouTube",
+            "usage": "Tus suscripciones de IA en vivo",
+            "calendar": "Calendario del mes",
+            "grafana": "Alertas activas de Grafana",
+            "updates": "Paquetes pendientes",
         }[self.mode]
 
     @staticmethod
@@ -1321,19 +1391,70 @@ class Rolight:
         items.append(Item(f"Buscar «{q}»", "Google", "web-browser", lambda: self._web(q), "Web"))
         self.render(items)
 
+    def ai_shot(self):
+        """Elige un área con slurp, la captura y abre la IA con la imagen adjunta."""
+        self.hide()
+
+        def grab():
+            try:
+                z = subprocess.run(["slurp", "-d"], capture_output=True, text=True,
+                                   timeout=120).stdout.strip()
+            except Exception:
+                return ""
+            if not z:
+                return ""
+            path = f"/tmp/rolight-ia-{int(__import__('time').time())}.png"
+            r = subprocess.run(["grim", "-g", z, path], capture_output=True, timeout=30)
+            return path if r.returncode == 0 and os.path.exists(path) else ""
+
+        def done(path):
+            self.ai_image = path or None
+            self.show()
+            self.set_mode("ai")
+            if path:
+                core.notify("Captura lista", "Escribí qué querés preguntar")
+
+        run_bg(grab, done)
+
+    def _ai_capture_item(self):
+        if self.ai_image:
+            return Item("Captura adjunta", f"{os.path.basename(self.ai_image)} · click para quitarla",
+                        "edit-delete", self._ai_clear_image, "Captura", close=False)
+        return Item("Preguntar sobre una captura", "Super+Alt+A · elegí el área de la pantalla",
+                    "camera-photo", self.ai_shot, "Captura", close=False)
+
+    def _ai_clear_image(self):
+        if self.ai_image and os.path.exists(self.ai_image):
+            try:
+                os.remove(self.ai_image)
+            except OSError:
+                pass
+        self.ai_image = None
+        self.update()
+        return False
+
     def mode_ai(self, q):
+        cap = self._ai_capture_item()
         if self.ai_answer:
             ans = self.ai_answer
-            return self.render([
+            items = [
                 Item("Copiar respuesta", "", "edit-copy", lambda: core.copy(ans)),
                 Item("Seguir la charla en terminal", core.ai_name(), "utilities-terminal",
                      lambda s=self.ai_session: core.ask_ai(q, s)),
-            ], f"<span size='small'>{GLib.markup_escape_text(ans)}</span>",
-                "↵ elegir · escribí para preguntar otra cosa · Esc cerrar")
+            ]
+            if cap:
+                items.append(cap)
+            return self.render(items,
+                               f"<span size='small'>{GLib.markup_escape_text(ans)}</span>",
+                               "↵ elegir · escribí para preguntar otra cosa · Esc cerrar")
         if not q:
-            return self.render([])
-        self.render([Item(f"Preguntar: {q}", f"↵ responde acá · Ctrl+↵ abre {core.ai_name()} en terminal",
-                          "help-about", lambda: self._ask_inline(q), alt=lambda: core.ask_ai(q))])
+            return self.render([cap] if cap else [])
+        items = [Item(f"Preguntar: {q}",
+                      f"↵ responde acá · Ctrl+↵ abre {core.ai_name()} en terminal",
+                      "help-about", lambda: self._ask_inline(q), alt=lambda: core.ask_ai(q))]
+        if cap:
+            items.append(cap)
+        self.render(items)
 
     def _ask_inline(self, q):
         if self.mode != "ai":
@@ -1343,9 +1464,13 @@ class Rolight:
 
         def ask():
             home = os.path.expanduser("~")
+            img = self.ai_image if self.ai_image and os.path.exists(self.ai_image) else None
             if core.AI_BACKEND == "opencode":
-                r = subprocess.run(["opencode", "run", "--format", "json", f"{AI_SYSTEM}\n\n{q}"],
-                                   capture_output=True, text=True, timeout=180, cwd=home)
+                cmd = ["opencode", "run", "--format", "json"]
+                if img:
+                    cmd += ["--file", img]
+                cmd.append(f"{AI_SYSTEM}\n\n{q}")
+                r = subprocess.run(cmd, capture_output=True, text=True, timeout=180, cwd=home)
                 parts, sid = [], None
                 for line in r.stdout.splitlines():
                     try:
@@ -1356,7 +1481,8 @@ class Rolight:
                     if ev.get("type") == "text":
                         parts.append(ev.get("part", {}).get("text", ""))
                 return "".join(parts).strip() or r.stderr.strip(), sid
-            r = subprocess.run(["claude", "-p", q, "--append-system-prompt", AI_SYSTEM],
+            prompt = q + (f"\n\nAnalizá la imagen adjunta: {img}" if img else "")
+            r = subprocess.run(["claude", "-p", prompt, "--append-system-prompt", AI_SYSTEM],
                                capture_output=True, text=True, timeout=120, cwd=home)
             return (r.stdout or r.stderr).strip(), None
 
@@ -1485,6 +1611,145 @@ class Rolight:
     def _bw_sync(self):
         self.bg_cmd(["rbw", "sync"], "Bóveda sincronizada")()
         self.sys_cache.pop("bw", None)
+        return False
+
+    def mode_updates(self, q):
+        def show(res):
+            if isinstance(res, Exception):
+                self.render([], f"<span foreground='#F8747E'>Actualizaciones: "
+                                f"{GLib.markup_escape_text(str(res))}</span>")
+                return
+            items = [
+                Item("Actualizar ahora", "abre el actualizador del sistema en una terminal",
+                     "system-software-update", self._updates_run, "Actualizaciones"),
+                Item("Refrescar", "vuelve a mirar los paquetes", "view-refresh",
+                     self._updates_refresh, "Actualizaciones"),
+            ]
+            self.render(items, updates.card_markup(res),
+                        "paquetes pendientes · ↵ ejecutar · Esc cerrar")
+
+        self.async_mode("updates", updates.list_updates, show, loading="Mirando paquetes…")
+
+    def _updates_run(self):
+        self.hide()
+        core.spawn(core.TERMINAL + ["--class", "rolight-ai", "--title", "Actualizar el sistema",
+                                    os.path.expanduser("~/.scripts/actualizar.sh")])
+        return False
+
+    def _updates_refresh(self):
+        self.sys_cache.pop("updates", None)
+        self.render([], "<span alpha='60%'>Actualizando…</span>")
+        run_bg(updates.list_updates,
+               lambda r: (None if isinstance(r, Exception)
+                          else self.sys_cache.__setitem__("updates", r), self.update()))
+        return False
+
+    def mode_grafana(self, q):
+        def show(res):
+            if isinstance(res, Exception):
+                self.render([], f"<span foreground='#F8747E'>Grafana: "
+                                f"{GLib.markup_escape_text(str(res))}</span>")
+                return
+            url = (res.get("url") or "").rstrip("/")
+            items = [
+                Item("Abrir alertas", "alerting/list en el navegador", "web-browser",
+                     lambda: core.open_url(url + "/alerting/list"), "Grafana"),
+                Item("Abrir Grafana", url, "web-browser",
+                     lambda: core.open_url(url), "Grafana"),
+                Item("Actualizar ahora", "vuelve a consultar las alertas", "view-refresh",
+                     self._grafana_refresh, "Grafana"),
+            ]
+            self.render(items, grafana.card_markup(res),
+                        "alertas activas · ↵ abrir · Esc cerrar")
+
+        self.async_mode("grafana", grafana.fetch, show, loading="Consultando Grafana…")
+
+    def _grafana_refresh(self):
+        self.sys_cache.pop("grafana", None)
+        self.render([], "<span alpha='60%'>Actualizando…</span>")
+        run_bg(lambda: grafana.fetch(force=True),
+               lambda r: (None if isinstance(r, Exception)
+                          else self.sys_cache.__setitem__("grafana", r), self.update()))
+        return False
+
+    def mode_calendar(self, q):
+        if getattr(self, "_cal_widget", None) is None:
+            cal = Gtk.Calendar()
+            cal.get_style_context().add_class("rolight-cal")
+            cal.connect("day-selected", self._cal_update)
+            self._cal_widget = cal
+            self._cal_label = Gtk.Label(xalign=0)
+            self._cal_label.get_style_context().add_class("cal-today")
+        cal, lbl = self._cal_widget, self._cal_label
+        for w in (cal, lbl):
+            parent = w.get_parent()
+            if parent:
+                parent.remove(w)
+
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        box.get_style_context().add_class("calpage")
+        head = Gtk.Box(spacing=8)
+        title = Gtk.Label(xalign=0)
+        title.set_markup("<b>Calendario</b>")
+        title.get_style_context().add_class("cal-title")
+        head.pack_start(title, False, False, 0)
+        hoy = Gtk.Button(label="Hoy")
+        hoy.get_style_context().add_class("cal-hoy")
+        hoy.connect("clicked", self._cal_today)
+        head.pack_end(hoy, False, False, 0)
+        box.pack_start(head, False, False, 0)
+        box.pack_start(Gtk.Separator(), False, False, 0)
+        box.pack_start(cal, False, False, 0)
+        box.pack_start(lbl, False, False, 0)
+        hint = Gtk.Label(xalign=0)
+        hint.set_markup("<span alpha='45%'>click en un día de otro mes para hojear</span>")
+        box.pack_start(hint, False, False, 0)
+        self._cal_update(cal)
+        self.render([], footer="calendario · ↵ hoy · Esc cerrar", widget=box)
+
+    def _cal_update(self, cal):
+        y, m, d = cal.get_date()
+        date = __import__("datetime").date(y, m + 1, d)
+        dias = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+        meses = ("enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
+                 "agosto", "septiembre", "octubre", "noviembre", "diciembre")
+        texto = f"{dias[date.weekday()]} {date.day} de {meses[date.month - 1]} de {date.year}"
+        self._cal_label.set_markup(f"<b>{texto}</b>  "
+                                   f"<span alpha='45%'>· semana {date.isocalendar()[1]}</span>")
+
+    def _cal_today(self, _b=None):
+        t = __import__("datetime").date.today()
+        self._cal_widget.select_month(t.month - 1, t.year)
+        self._cal_widget.select_day(t.day)
+        self._cal_update(self._cal_widget)
+
+    def mode_usage(self, q):
+        def show(rep):
+            if isinstance(rep, Exception):
+                self.render([], f"<span foreground='{usage.RED}'>No se pudo leer el consumo: "
+                                f"{GLib.markup_escape_text(str(rep))}</span>")
+                return
+            items = [
+                Item("Actualizar ahora", "vuelve a consultar Claude y OpenCode",
+                     "view-refresh", self._usage_refresh, "Consumo IA"),
+                Item("Uso de Claude en la web", "claude.ai/settings/usage", "web-browser",
+                     lambda: core.open_url("https://claude.ai/settings/usage"), "Abrir"),
+                Item("OpenCode Console", "suscripción, claves y facturación", "web-browser",
+                     lambda: core.open_url("https://opencode.ai/console"), "Abrir"),
+                Item("Sesiones de IA", "retomar una sesión de Claude u OpenCode",
+                     "document-open-recent", lambda: self.set_mode("sessions"), "Ver"),
+            ]
+            self.render(items, usage.card_markup(rep),
+                        "tokens y límites de tus suscripciones · ↵ abrir · Esc cerrar")
+
+        self.async_mode("usage", usage.report, show, loading="Consultando consumo…")
+
+    def _usage_refresh(self):
+        self.sys_cache.pop("usage", None)
+        self.render([], "<span alpha='60%'>Actualizando…</span>")
+        run_bg(lambda: usage.report(force=True),
+               lambda rep: (None if isinstance(rep, Exception)
+                            else self.sys_cache.__setitem__("usage", rep), self.update()))
         return False
 
     def mode_stats(self, q, keep_sel=False):
@@ -2092,6 +2357,8 @@ class App(Gtk.Application):
         ui = self.ui
         if ui.win.get_visible() and ui.mode == mid:
             return ui.hide()
+        if mid == "iashot":
+            return ui.ai_shot()
         if not ui.win.get_visible():
             ui.show()
         if mid in MODE_BY_ID:

@@ -1,0 +1,9 @@
+Origen de los iconos (todos marcas o juegos de iconos libres):
+
+- claude.png, opencode.png, grafana.png, forticlient*.png
+  Simple Icons (https://simpleicons.org) — CC0 1.0.
+  El logo de Fortinet representa FortiClient, el cliente VPN usado por la barra.
+- weather.png, calendar.png
+  Breeze Chameleon Dark (KDE) — LGPL-3.0, recoloreados a blanco.
+- system-software-update.png
+  Yaru (Ubuntu) — CC BY-SA 4.0.
