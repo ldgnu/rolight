@@ -69,15 +69,15 @@
 /* izquierda: logo de Ubuntu (menú del sistema), escritorios y la app con foco en negrita */
 #custom-logo {
   font-size: 0px;
-  padding: 0 2px 0 24px;
-  margin: 3px 2px 3px 0;
-  min-width: 27px;
+  padding: 0;
+  margin: 3px 4px;
+  min-width: 28px;
   border-radius: 8px;
   background-color: rgba(255, 255, 255, 0.05);
   background-image: url("/home/jsolis/.config/rolight/assets/icons/ubuntu.png");
   background-repeat: no-repeat;
-  background-position: 6px center;
-  background-size: 15px 15px;
+  background-position: center;
+  background-size: 17px 17px;
 }
 #custom-logo:hover { background-color: rgba(233, 84, 32, 0.16); color: #ffffff; }
 #window, #window label { font-weight: 800; }

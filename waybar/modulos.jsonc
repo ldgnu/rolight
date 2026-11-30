@@ -1,7 +1,7 @@
 // Módulos de waybar para roligh (copiar en modulos-sway.jsonc)
 {
   "custom/logo": {
-    "format": "",
+    "format": "\u200b",
     "tooltip-format": "Apps recientes (click) · energía y sistema (click derecho)",
     "on-click": "~/.config/rolight/rolight recent",
     "tooltip": true,
