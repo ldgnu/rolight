@@ -2474,6 +2474,8 @@ if __name__ == "__main__":
     app = App()
     if sys.argv[1:] == ["--daemon"]:
         app.start_hidden = True
+        # que el arranque silencioso no se coma el primer Super+D
+        GLib.timeout_add(1500, lambda: (setattr(app, "start_hidden", False), False)[1])
     elif len(sys.argv) > 1:  # primer arranque pidiendo un modo
         app.connect("activate", lambda a: GLib.idle_add(lambda: a.open_mode(sys.argv[1]) and False))
     sys.exit(app.run(sys.argv[:1]))
