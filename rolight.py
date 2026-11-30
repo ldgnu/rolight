@@ -956,24 +956,40 @@ class Rolight:
 
     def show(self):
         x = y = None
+        fo_name = ""
         try:
             outs = json.loads(subprocess.run(["swaymsg", "-t", "get_outputs"],
                                              capture_output=True, text=True, timeout=1).stdout)
             fo = next(o for o in outs if o.get("focused"))
             h = fo["rect"]["height"]
-            x, y = fo["rect"]["x"], fo["rect"]["y"]
+            x, y, fo_name = fo["rect"]["x"], fo["rect"]["y"], fo.get("name", "")
         except Exception:  # noqa: BLE001
             h = 1080
         # con dos monitores, layer-shell puede quedarse en la salida equivocada:
-        # lo atamos a la salida que tiene el foco antes de mostrarlo
-        if x is not None and hasattr(GtkLayerShell, "set_monitor"):
+        # lo atamos a la salida con foco antes de mostrarlo, primero por nombre
+        if hasattr(GtkLayerShell, "set_monitor"):
             disp = self.win.get_display()
+            mon = None
             for i in range(disp.get_n_monitors()):
                 m = disp.get_monitor(i)
-                g = m.get_geometry()
-                if g.x == x and g.y == y:
-                    GtkLayerShell.set_monitor(self.win, m)
+                if fo_name and m.get_model() == fo_name:
+                    mon = m
                     break
+            if mon is None:
+                try:
+                    _s, px, py = disp.get_default_seat().get_pointer().get_position()
+                    mon = disp.get_monitor_at_point(px, py)
+                except Exception:
+                    mon = None
+            if mon is None and x is not None:
+                for i in range(disp.get_n_monitors()):
+                    m = disp.get_monitor(i)
+                    g = m.get_geometry()
+                    if g.x == x and g.y == y:
+                        mon = m
+                        break
+            if mon is not None:
+                GtkLayerShell.set_monitor(self.win, mon)
         GtkLayerShell.set_margin(self.win, GtkLayerShell.Edge.TOP, int(h * 0.2))
         self.reset()
         self.win.show_all()
@@ -1808,7 +1824,6 @@ class Rolight:
         else:
             self.render([], f"<span alpha='60%'>{loading}</span>")
         gen = self.gen
-
         def done(res):
             if not isinstance(res, Exception):
                 self.sys_cache[key] = res
