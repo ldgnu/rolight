@@ -691,6 +691,7 @@ class Rolight:
         self.app = app
         self.gen = 0
         self.mode = None
+        self.recent_mode = False
         self.items = []
         self.apps = core.list_apps()
         self.clip = []
@@ -928,7 +929,8 @@ class Rolight:
                 scroll.set_min_content_height(min(nat, cap))
             else:
                 scroll.set_min_content_height(0)
-        self.win.resize(WIDTH, 1)
+        _mn, nat_h = self.panel.get_preferred_height_for_width(WIDTH)
+        self.win.resize(WIDTH, max(1, int(nat_h)))
         return False
 
     def set_card(self, markup):
@@ -970,6 +972,7 @@ class Rolight:
     def show(self):
         x = y = None
         fo_name = ""
+        h = 1080
         try:
             outs = json.loads(subprocess.run(["swaymsg", "-t", "get_outputs"],
                                              capture_output=True, text=True, timeout=1).stdout)
@@ -977,23 +980,18 @@ class Rolight:
             h = fo["rect"]["height"]
             x, y, fo_name = fo["rect"]["x"], fo["rect"]["y"], fo.get("name", "")
         except Exception:  # noqa: BLE001
-            h = 1080
-        # con dos monitores, layer-shell puede quedarse en la salida equivocada:
-        # lo atamos a la salida con foco antes de mostrarlo, primero por nombre
+            pass
+        # atamos la ventana a la salida con foco; el margen usa la altura de ESA
+        # salida (antes usaba la del monitor vertical y quedaba demasiado abajo)
         if hasattr(GtkLayerShell, "set_monitor"):
             disp = self.win.get_display()
             mon = None
-            for i in range(disp.get_n_monitors()):
-                m = disp.get_monitor(i)
-                if fo_name and m.get_model() == fo_name:
-                    mon = m
-                    break
-            if mon is None:
-                try:
-                    _s, px, py = disp.get_default_seat().get_pointer().get_position()
-                    mon = disp.get_monitor_at_point(px, py)
-                except Exception:
-                    mon = None
+            # primero el monitor donde está el puntero (donde se hizo click)
+            try:
+                _s, px, py = disp.get_default_seat().get_pointer().get_position()
+                mon = disp.get_monitor_at_point(px, py)
+            except Exception:
+                mon = None
             if mon is None and x is not None:
                 for i in range(disp.get_n_monitors()):
                     m = disp.get_monitor(i)
@@ -1001,17 +999,30 @@ class Rolight:
                     if g.x == x and g.y == y:
                         mon = m
                         break
+            if mon is None and fo_name:
+                for i in range(disp.get_n_monitors()):
+                    m = disp.get_monitor(i)
+                    if m.get_model() == fo_name:
+                        mon = m
+                        break
             if mon is not None:
                 GtkLayerShell.set_monitor(self.win, mon)
+                h = mon.get_geometry().height
         GtkLayerShell.set_margin(self.win, GtkLayerShell.Edge.TOP, int(h * 0.2))
         self.reset()
         self.win.show_all()
         self.update()
+        GLib.timeout_add(50, self._late_update)
         self.entry.grab_focus()
         run_bg(core.list_apps, self._apps_loaded)
         run_bg(lambda: sorted(core.remmina_profiles(), key=lambda r: r[0].lower()),
                lambda r: setattr(self, "remmina", r) if isinstance(r, list) else None)
         run_bg(load_clipboard, self._clip_loaded)
+
+    def _late_update(self):
+        if self.win.get_visible():
+            self.update()
+        return False
 
     def hide(self):
         self.win.hide()
@@ -1019,6 +1030,7 @@ class Rolight:
 
     def reset(self):
         self.mode, self.confirm, self.ai_answer = None, None, ""
+        self.recent_mode = False
         self.notif_seen = None
         self._mute = True
         self.entry.set_text("")
@@ -1040,6 +1052,7 @@ class Rolight:
 
     def set_mode(self, mid, rest=""):
         self.mode, self.confirm, self.ai_answer = mid, None, ""
+        self.recent_mode = False
         self._mute = True
         self.entry.set_text(rest)
         self.entry.set_position(-1)
@@ -1333,6 +1346,9 @@ class Rolight:
     # ── modos ────────────────────────────────────────────────────────
     def mode_mixed(self, q):
         if not q:
+            if self.recent_mode:
+                return self.render(self.app_items("", limit=8), None,
+                                   "recientes · ↵ abrir · Esc cerrar")
             return self.render([])
         if q.lower() in STAT_WORDS:
             return self.mode_stats("")
@@ -2411,6 +2427,18 @@ class App(Gtk.Application):
         if self.ui is None:
             self.ui = Rolight(self)
         ui = self.ui
+        self.start_hidden = False
+        if mid in ("home", "recent"):
+            rec = mid == "recent"
+            if ui.win.get_visible() and ui.mode is None and ui.recent_mode == rec:
+                return ui.hide()
+            if not ui.win.get_visible():
+                ui.show()
+            else:
+                ui.reset()
+            ui.recent_mode = rec
+            ui.update()
+            return
         if ui.win.get_visible() and ui.mode == mid:
             return ui.hide()
         if mid == "iashot":

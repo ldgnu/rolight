@@ -1,5 +1,17 @@
 // Módulos de waybar para roligh (copiar en modulos-sway.jsonc)
 {
+  "custom/logo": {
+    "format": "",
+    "tooltip-format": "Apps recientes (click) · energía y sistema (click derecho)",
+    "on-click": "~/.config/rolight/rolight recent",
+    "tooltip": true,
+    "on-click-right": "~/.config/rolight/rolight power",
+  },
+  "sway/workspaces": {
+    "disable-scroll": false,
+    "format": "{name}",
+    "tooltip": false
+  },
   "custom/grafana": {
     // alertas activas de Grafana (lo más importante); token en ~/.config/rolight/grafana.env
     "exec": "python3 ~/.config/rolight/grafana.py waybar",
@@ -71,5 +83,12 @@
     "escape": false,
     "tooltip": true,
     "on-click": "~/.config/rolight/rolight weather"
+  },
+  "custom/date": {
+    // fecha sola, en su propia píldora; click: calendario
+    "exec": "date '+%a %e %b'",
+    "interval": 60,
+    "tooltip-format": "{}",
+    "on-click": "~/.config/rolight/rolight calendar"
   },
 }
