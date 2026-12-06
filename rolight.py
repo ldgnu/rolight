@@ -249,6 +249,18 @@ calendar.button { color: #CACCD3; }
 calendar:indeterminate { color: rgba(202, 204, 211, 0.35); }
 """
 
+def load_theme_css() -> bytes:
+    """theme.css externo si existe; si no, el CSS embebido (identidad bw)."""
+    path = os.path.expanduser("~/.config/rolight/theme.css")
+    try:
+        if os.path.isfile(path):
+            with open(path, "rb") as f:
+                return f.read()
+    except OSError:
+        pass
+    return CSS
+
+
 
 class Item:
     def __init__(self, title, sub="", icon="", action=None, section="", alt=None,
@@ -724,9 +736,11 @@ class Rolight:
         self._mute = False
         self._timer = None
 
-        Gtk.Settings.get_default().set_property("gtk-icon-theme-name", "WhiteSur-dark")
+        icon_theme = os.environ.get("ROLIGHT_ICON_THEME", "").strip()
+        if icon_theme:
+            Gtk.Settings.get_default().set_property("gtk-icon-theme-name", icon_theme)
         prov = Gtk.CssProvider()
-        prov.load_from_data(CSS)
+        prov.load_from_data(load_theme_css())
         Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), prov,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
