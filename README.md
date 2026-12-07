@@ -360,6 +360,7 @@ rolight.py      interfaz GTK3 + layer-shell (versión principal)
 core.py         lógica compartida; también es el script de modo para rofi
 rolight-rofi    lanzador de la versión rofi
 rolight.rasi    tema de rofi
+cli.py          CLI headless (JSON) para asistentes de voz y SSH — ver cli.md
 ```
 
 Historial y caché: `~/.cache/rolight/` · Log: `~/.cache/rolight/rolight.log`
