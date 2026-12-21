@@ -4,8 +4,8 @@
 Queda residente: la primera vez arranca, las siguientes solo muestra/oculta
 (ver el lanzador `rolight`). Los resultados se actualizan mientras escribís.
 
-Modos (letra + espacio, o Alt+letra; Backspace con la búsqueda vacía sale).
-Escribí «?» para ver la lista de atajos.
+Modos: «/» + palabra + espacio (/gif gatos, /clima, /musica jazz); Backspace con la
+búsqueda vacía sale. Escribí «?» para ver la lista.
 """
 import glob
 import json
@@ -49,33 +49,33 @@ AI_SYSTEM = "Respondé en español rioplatense, breve y directo. Sin preámbulos
 
 # tecla, id, nombre, ícono
 MODES = [
-    ("c", "clip", "Portapapeles", "edit-paste"),
-    ("f", "files", "Archivos", "system-file-manager"),
-    ("g", "web", "Web", "web-browser"),
-    ("a", "ai", "IA", "help-about"),
-    ("e", "sessions", "Sesiones IA", "document-open-recent"),
-    ("=", "calc", "Calcular", "accessories-calculator"),
-    ("s", "ssh", "SSH", "utilities-terminal"),
-    ("r", "rdp", "Remoto", "org.remmina.Remmina"),
-    ("v", "vpn", "VPN", "network-vpn"),
-    ("w", "wifi", "Wi-Fi", "network-wireless"),
-    ("b", "bt", "Bluetooth", "bluetooth"),
-    ("m", "monitor", "Monitores", "video-display"),
-    ("t", "weather", "Clima", "weather-few-clouds"),
-    ("h", "time", "Hora", "preferences-system-time"),
-    ("p", "power", "Energía", "system-shutdown"),
-    ("x", "actions", "Acciones", "system-run"),
-    ("k", "bw", "Bitwarden", "dialog-password"),
-    ("i", "stats", "Sistema", "utilities-system-monitor"),
-    ("u", "music", "Música", "audio-x-generic"),
-    ("n", "notifs", "Notificaciones", "preferences-system-notifications"),
-    ("o", "audio", "Sonido", "audio-speakers"),
-    ("y", "usage", "Consumo IA", "utilities-system-monitor"),
-    ("d", "calendar", "Calendario", "x-office-calendar"),
-    ("z", "grafana", "Grafana", "utilities-system-monitor"),
-    ("j", "updates", "Actualizaciones", "system-software-update"),
-    ("l", "acronis", "Acronis", "document-save"),
-    ("q", "gif", "GIFs", "image-x-generic"),
+    ("clip", "clip", "Portapapeles", "edit-paste"),
+    ("archivos", "files", "Archivos", "system-file-manager"),
+    ("web", "web", "Web", "web-browser"),
+    ("ia", "ai", "IA", "help-about"),
+    ("sesiones", "sessions", "Sesiones IA", "document-open-recent"),
+    ("calc", "calc", "Calcular", "accessories-calculator"),
+    ("ssh", "ssh", "SSH", "utilities-terminal"),
+    ("rdp", "rdp", "Remoto", "org.remmina.Remmina"),
+    ("vpn", "vpn", "VPN", "network-vpn"),
+    ("wifi", "wifi", "Wi-Fi", "network-wireless"),
+    ("bt", "bt", "Bluetooth", "bluetooth"),
+    ("monitor", "monitor", "Monitores", "video-display"),
+    ("clima", "weather", "Clima", "weather-few-clouds"),
+    ("hora", "time", "Hora", "preferences-system-time"),
+    ("energia", "power", "Energía", "system-shutdown"),
+    ("acciones", "actions", "Acciones", "system-run"),
+    ("bw", "bw", "Bitwarden", "dialog-password"),
+    ("sistema", "stats", "Sistema", "utilities-system-monitor"),
+    ("musica", "music", "Música", "audio-x-generic"),
+    ("notif", "notifs", "Notificaciones", "preferences-system-notifications"),
+    ("audio", "audio", "Sonido", "audio-speakers"),
+    ("uso", "usage", "Consumo IA", "utilities-system-monitor"),
+    ("calendario", "calendar", "Calendario", "x-office-calendar"),
+    ("grafana", "grafana", "Grafana", "utilities-system-monitor"),
+    ("updates", "updates", "Actualizaciones", "system-software-update"),
+    ("acronis", "acronis", "Acronis", "document-save"),
+    ("gif", "gif", "GIFs", "image-x-generic"),
 ]
 STAT_WORDS = ("cpu", "mem", "memoria", "ram", "temp", "temperatura", "disco", "disk", "bateria", "batería",
               "battery", "sistema", "stats", "procesos", "proc", "ventilador", "fan", "swap", "carga")
@@ -143,7 +143,7 @@ ACTIONS = [
     ("Tema aleatorio", "tema theme colores random aleatorio", "preferences-desktop-theme",
      "$HOME/.scripts/theme-random.sh", "Wallpaper y tema", False),
 ]
-MODE_BY_KEY = {m[0]: m for m in MODES}
+MODE_BY_KEY = {m[0]: m for m in MODES}  # palabra canónica -> modo
 MODE_BY_ID = {m[1]: m for m in MODES}
 WORD_MODES = {"clima": "weather", "tiempo": "weather", "hora": "time", "ssh": "ssh",
               "rdp": "rdp", "vnc": "rdp", "ia": "ai", "sesiones": "sessions", "web": "web", "calc": "calc",
@@ -162,6 +162,10 @@ WORD_MODES = {"clima": "weather", "tiempo": "weather", "hora": "time", "ssh": "s
               "acronis": "acronis", "backup": "acronis", "backups": "acronis",
               "respaldos": "acronis", "respaldosacronis": "acronis",
               "gif": "gif", "gifs": "gif", "giphy": "gif",
+              "clip": "clip", "portapapeles": "clip", "clipboard": "clip",
+              "energia": "power", "energía": "power", "apagar": "power", "reiniciar": "power",
+              "acciones": "actions", "bw": "bw", "bitwarden": "bw", "claves": "bw",
+              "sistema": "stats", "stats": "stats", "procesos": "stats",
               "buscar": "files", "archivos": "files", "archivo": "files"}
 # palabras que, escritas en la búsqueda general, sugieren entrar al modo
 MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files",
@@ -779,7 +783,7 @@ class Rolight:
         for n, (key, mid, name, _) in enumerate(MODES):
             b = Gtk.Button()
             lbl = Gtk.Label()
-            lbl.set_markup(f"<span foreground='#50A4E9' weight='bold'>{GLib.markup_escape_text(key)}</span>  {name}")
+            lbl.set_markup(f"<span foreground='#50A4E9' weight='bold'>/{GLib.markup_escape_text(key)}</span>  {name}")
             b.add(lbl)
             b.get_style_context().add_class("chip")
             b.set_can_focus(False)
@@ -1071,22 +1075,16 @@ class Rolight:
         self.confirm = None
         text = self.entry.get_text()
         if self.mode is None:
-            # «/modo …» entra a cualquier modo (palabra o letra)
-            m = re.match(r"^/\s(.*)$", text, re.S)  # «/ nombre» = archivos
+            # «/modo …» entra a cualquier modo por su palabra; «/ nombre» busca archivos
+            m = re.match(r"^/\s(.*)$", text, re.S)
             if m:
                 return self.set_mode("files", m.group(1))
-            m = re.match(r"^/(\w+|=)\s(.*)$", text, re.S)
-            if m:
-                w = m.group(1).lower()
-                mid = WORD_MODES.get(w) or (MODE_BY_KEY[w][1] if w in MODE_BY_KEY else None)
-                if mid:
-                    return self.set_mode(mid, m.group(2))
-            m = re.match(r"^([a-z=])\s(.*)$", text, re.S) or re.match(r"^(=)(.*)$", text, re.S)
-            if m and m.group(1) in MODE_BY_KEY:
-                return self.set_mode(MODE_BY_KEY[m.group(1)][1], m.group(2))
-            m = re.match(r"^(\w+)\s(.*)$", text)
+            m = re.match(r"^/(\w+)\s(.*)$", text, re.S)
             if m and m.group(1).lower() in WORD_MODES:
                 return self.set_mode(WORD_MODES[m.group(1).lower()], m.group(2))
+            m = re.match(r"^=(.*)$", text, re.S)
+            if m:
+                return self.set_mode("calc", m.group(1))
         if self.mode == "ai":
             self.ai_answer = ""
         self.update()
@@ -1094,7 +1092,6 @@ class Rolight:
     def on_key(self, _w, ev):
         k = ev.keyval
         ctrl = bool(ev.state & Gdk.ModifierType.CONTROL_MASK)
-        alt = bool(ev.state & Gdk.ModifierType.MOD1_MASK)
         if k == Gdk.KEY_Escape:
             self.hide()
             return True
@@ -1116,11 +1113,6 @@ class Rolight:
             self.mode, self.confirm = None, None
             self.update()
             return True
-        if alt:
-            ch = chr(Gdk.keyval_to_unicode(k) or 0).lower()
-            if ch in MODE_BY_KEY:
-                self.set_mode(MODE_BY_KEY[ch][1])
-                return True
         return False
 
     def activate(self, it, alt):
@@ -1370,10 +1362,10 @@ class Rolight:
         if q.startswith("/"):
             return self.slash_hint(q[1:].strip())
         if q == "?":
-            return self.render([Item(name, f"«{key}» + espacio  ·  Alt+{key}", icon,
+            return self.render([Item(name, f"/{key} + espacio", icon,
                                      lambda m=mid: self.set_mode(m) or False, "Atajos", close=False)
                                 for key, mid, name, icon in MODES]
-                               + [Item("Buscar archivos rápido", "«buscar» o «/ » + nombre · «buscar img», «buscar pdf»… por tipo", "system-file-manager",
+                               + [Item("Buscar archivos rápido", "«/ » + nombre · «buscar img», «buscar pdf»… por tipo", "system-file-manager",
                                        lambda: self.set_mode("files") or False, "Atajos", close=False)],
                                None, "↵ entrar al modo · Ctrl+↵ alternativa en cada resultado · Esc cerrar")
         card, items = self.calc_card(q)
@@ -1386,7 +1378,7 @@ class Rolight:
             for mid, words in MODE_HINTS.items():
                 key, _, name, icon = MODE_BY_ID[mid]
                 if any(w.startswith(ql) for w in words.split()):
-                    items.append(Item(name, f"modo · atajo «{key}» + espacio o Alt+{key}", icon,
+                    items.append(Item(name, f"modo · /{key} + espacio", icon,
                                       lambda m=mid: self.set_mode(m) or False, "Modos", close=False))
         items += self.app_items(q)
         items += self.action_items(q, 5) if len(q) >= 3 else []
@@ -1406,7 +1398,7 @@ class Rolight:
     def slash_hint(self, w):
         """«/gi…»: todavía se está escribiendo el modo; sugiere en vez de saltar a archivos."""
         wl, seen, items = w.lower(), set(), []
-        for word, mid in list(WORD_MODES.items()) + [(k, m[1]) for k, m in MODE_BY_KEY.items()]:
+        for word, mid in WORD_MODES.items():
             if wl and word.startswith(wl) and mid not in seen:
                 seen.add(mid)
                 _, _, name, icon = MODE_BY_ID[mid]
