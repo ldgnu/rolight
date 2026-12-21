@@ -59,7 +59,7 @@ def _parse(data):
     return out
 
 
-def search(q, limit=12):
+def search(q, limit=15):
     """Busca GIFs; sin texto devuelve los del momento. Lanza RuntimeError si falta la clave."""
     key = api_key()
     if not key:

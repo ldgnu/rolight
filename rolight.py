@@ -44,6 +44,7 @@ import gif  # noqa: E402
 APP_ID = "io.github.ldgnu.Rolight"
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIDTH = 720
+TILE = (205, 150)  # cuadro de GIF en la cuadrícula (3 por fila)
 CLIP_DIR = os.path.join(core.CACHE, "clip")
 AI_SYSTEM = "Respondé en español rioplatense, breve y directo. Sin preámbulos."
 
@@ -221,6 +222,9 @@ window { background: transparent; }
 list { background: transparent; padding: 4px 0 6px 0; }
 row { border-radius: 9px; padding: 6px 10px; margin: 1px 8px; }
 row:selected { background: rgba(80, 164, 233, 0.85); }
+row.gridrow, row.gridrow:selected { background: transparent; padding: 3px 6px; }
+.tile { border: 3px solid transparent; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.tile-sel { border-color: rgba(80, 164, 233, 0.95); background: rgba(80, 164, 233, 0.18); }
 row:selected label { color: #ffffff; }
 .title { color: #CACCD3; font-size: 14px; }
 .sub { color: rgba(202, 204, 211, 0.5); font-size: 11px; }
@@ -711,6 +715,7 @@ class Rolight:
         self._music_timer = None
         self.music_cache = {}
         self.gif_cache = {}
+        self._anim = None
         self.notif_seen = None
         self.pix_cache = {}
         self.ai_answer = ""
@@ -884,6 +889,20 @@ class Rolight:
     def _row(self, it):
         r = Gtk.ListBoxRow()
         r.item = it
+        if getattr(it, "tiles", None):
+            box = Gtk.Box(spacing=8)
+            r.tw = []
+            for n, t in enumerate(it.tiles):
+                eb = Gtk.EventBox()
+                eb.get_style_context().add_class("tile")
+                eb.set_size_request(TILE[0] + 6, TILE[1] + 6)
+                eb.add(self._image(t))
+                eb.connect("button-press-event", lambda _w, _e, r=r, n=n: self._tile_click(r, n))
+                box.pack_start(eb, False, False, 0)
+                r.tw.append(eb)
+            r.get_style_context().add_class("gridrow")
+            r.add(box)
+            return r
         box = Gtk.Box(spacing=12)
         box.pack_start(self._image(it), False, False, 0)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -902,7 +921,80 @@ class Rolight:
         r.add(box)
         return r
 
+    def _mark(self, row, on=True):
+        """Resalta el cuadro elegido de una fila-cuadrícula (los GIFs) y lo anima."""
+        for n, w in enumerate(getattr(row, "tw", [])):
+            ctx = w.get_style_context()
+            (ctx.add_class if on and n == row.item.col else ctx.remove_class)("tile-sel")
+        if getattr(row, "tw", None):
+            self._anim_start(row) if on else self._anim_stop()
+
+    def _anim_stop(self):
+        """Corta la animación en curso y deja el primer cuadro quieto."""
+        tok, self._anim = self._anim, None
+        if tok and tok.get("img") is not None and tok.get("still") is not None:
+            tok["img"].set_from_pixbuf(tok["still"])
+
+    def _anim_start(self, row):
+        self._anim_stop()
+        n = row.item.col
+        url = getattr(row.item.tiles[n], "gif_url", None)
+        if not url:
+            return
+        tok = {"img": None, "still": None}
+        self._anim = tok
+
+        def play(path):
+            if self._anim is not tok or not isinstance(path, str):
+                return
+            try:
+                anim = GdkPixbuf.PixbufAnimation.new_from_file(path)
+            except GLib.Error:
+                return
+            img = row.tw[n].get_child()
+            tok["img"], tok["still"] = img, img.get_pixbuf()
+            it = anim.get_iter(None)
+
+            def tick():
+                if self._anim is not tok:
+                    return False
+                pb = it.get_pixbuf()
+                f = min(TILE[0] / pb.get_width(), TILE[1] / pb.get_height())
+                img.set_from_pixbuf(pb.scale_simple(max(1, int(pb.get_width() * f)),
+                                                    max(1, int(pb.get_height() * f)),
+                                                    GdkPixbuf.InterpType.BILINEAR))
+                GLib.timeout_add(max(20, it.get_delay_time()), tick)
+                it.advance(None)
+                return False
+            tick()
+        run_bg(lambda: gif.fetch(url), play)
+
+    def _tile_click(self, row, n):
+        row.item.col = n
+        self.listbox.select_row(row)
+        self._mark(row)
+        self.activate(row.item, False)
+
+    def _tile_key(self, k):
+        """Izquierda/derecha entre cuadros de la fila elegida; True si lo manejó."""
+        row = self.listbox.get_selected_row()
+        if not row or not getattr(row.item, "tiles", None) or k not in (Gdk.KEY_Left, Gdk.KEY_Right):
+            return False
+        d = 1 if k == Gdk.KEY_Right else -1
+        n = row.item.col + d
+        if 0 <= n < len(row.item.tiles):
+            row.item.col = n
+            self._mark(row)
+        else:
+            self.move(d)
+            nxt = self.listbox.get_selected_row()
+            if nxt is not row and getattr(nxt.item, "tiles", None):
+                nxt.item.col = 0 if d > 0 else len(nxt.item.tiles) - 1
+                self._mark(nxt)
+        return True
+
     def render(self, items, card=None, footer=None, widget=None):
+        self._anim_stop()
         self.items = items
         for child in self.listbox.get_children():
             self.listbox.remove(child)
@@ -912,6 +1004,7 @@ class Rolight:
         first = self.listbox.get_row_at_index(0)
         if first:
             self.listbox.select_row(first)
+            self._mark(first)
         custom = widget is not None
         if custom:
             for child in self.custom_scroll.get_children():
@@ -969,7 +1062,12 @@ class Rolight:
         cur = self.listbox.get_selected_row()
         idx = cur.get_index() if cur else -1
         nxt = self.listbox.get_row_at_index(max(0, min(len(rows) - 1, idx + delta)))
+        if cur is not None and nxt is not cur:
+            self._mark(cur, False)
+            if getattr(nxt.item, "tiles", None):
+                nxt.item.col = min(getattr(cur.item, "col", 0), len(nxt.item.tiles) - 1)
         self.listbox.select_row(nxt)
+        self._mark(nxt)
         nxt.grab_focus()
         self.entry.grab_focus_without_selecting()
 
@@ -1036,6 +1134,7 @@ class Rolight:
         return False
 
     def hide(self):
+        self._anim_stop()
         self.win.hide()
         self.reset()
 
@@ -1096,6 +1195,8 @@ class Rolight:
         ctrl = bool(ev.state & Gdk.ModifierType.CONTROL_MASK)
         if k == Gdk.KEY_Escape:
             self.hide()
+            return True
+        if self.mode == "gif" and self._tile_key(k):
             return True
         if k in (Gdk.KEY_Down, Gdk.KEY_Tab) or (ctrl and k in (Gdk.KEY_n, Gdk.KEY_j)):
             self.move(1)
@@ -2360,7 +2461,7 @@ class Rolight:
         return items
 
     def mode_gif(self, q):
-        footer = "↵ copiar el GIF · Ctrl+↵ copiar el link · ⌫ salir"
+        footer = "←→↑↓ elegir · ↵ copiar el GIF · Ctrl+↵ copiar el link · ⌫ salir"
         if not gif.api_key():
             return self.render([Item("Sacar una clave de Giphy", "gratis · developers.giphy.com/dashboard",
                                      "web-browser", lambda: core.open_url("https://developers.giphy.com/dashboard/")),
@@ -2377,9 +2478,19 @@ class Rolight:
                                          lambda: self.update() or False, "GIFs", close=False)], None, footer)
             if not res:
                 return self.render([], "<span alpha='60%'>Sin resultados</span>", footer)
-            self.render([Item("", "", "image-x-generic", self._gif_file(g), "Tendencias" if not q else "GIFs",
-                              alt=self._gif_link(g), pixbuf_path=g.get("local"), pix_size=(300, 190))
-                         for g in res], None, footer)
+            sec = "Tendencias" if not q else "GIFs"
+            tiles = [Item("", "", "image-x-generic", self._gif_file(g), sec, alt=self._gif_link(g),
+                          pixbuf_path=g.get("local"), pix_size=TILE) for g in res]
+            for t, g in zip(tiles, res):
+                t.gif_url = g["url"]
+            rows = []
+            for i in range(0, len(tiles), 3):
+                row = Item("", "", "", None, sec)
+                row.tiles, row.col = tiles[i:i + 3], 0
+                row.action = lambda row=row: row.tiles[row.col].action()
+                row.alt = lambda row=row: row.tiles[row.col].alt()
+                rows.append(row)
+            self.render(rows, None, footer)
 
         if key in self.gif_cache:
             return show(self.gif_cache[key])
@@ -2395,7 +2506,7 @@ class Rolight:
                 except Exception:  # noqa: BLE001
                     g["local"] = None
                 return g
-            with ThreadPoolExecutor(6) as ex:
+            with ThreadPoolExecutor(8) as ex:
                 return list(ex.map(thumb, res))
 
         def found(res):
