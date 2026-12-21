@@ -248,10 +248,10 @@ calendar:indeterminate { color: rgba(202, 204, 211, 0.35); }
 
 class Item:
     def __init__(self, title, sub="", icon="", action=None, section="", alt=None,
-                 pixbuf_path=None, close=True):
+                 pixbuf_path=None, close=True, pix_size=None):
         self.title, self.sub, self.icon = title, sub, icon
         self.action, self.alt, self.section = action, alt, section
-        self.pixbuf_path, self.close = pixbuf_path, close
+        self.pixbuf_path, self.close, self.pix_size = pixbuf_path, close, pix_size
 
 
 def image_thumb(path, max_bytes=3 * 1024 * 1024):
@@ -857,13 +857,14 @@ class Rolight:
     def _image(self, it):
         size = 32
         if it.pixbuf_path:
-            pb = self.pix_cache.get(it.pixbuf_path)
+            w, h = it.pix_size or (72, 48)
+            pb = self.pix_cache.get((it.pixbuf_path, w, h))
             if pb is None:
                 try:
-                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(it.pixbuf_path, 72, 48, True)
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(it.pixbuf_path, w, h, True)
                 except GLib.Error:
                     pb = False
-                self.pix_cache[it.pixbuf_path] = pb
+                self.pix_cache[(it.pixbuf_path, w, h)] = pb
             if pb:
                 return Gtk.Image.new_from_pixbuf(pb)
         icon = it.icon or "application-x-executable"
@@ -887,10 +888,11 @@ class Rolight:
         box.pack_start(self._image(it), False, False, 0)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         texts.set_valign(Gtk.Align.CENTER)
-        t = Gtk.Label(label=it.title, xalign=0)
-        t.set_ellipsize(Pango.EllipsizeMode.END)
-        t.get_style_context().add_class("title")
-        texts.pack_start(t, False, False, 0)
+        if it.title:
+            t = Gtk.Label(label=it.title, xalign=0)
+            t.set_ellipsize(Pango.EllipsizeMode.END)
+            t.get_style_context().add_class("title")
+            texts.pack_start(t, False, False, 0)
         if it.sub:
             s = Gtk.Label(label=it.sub, xalign=0)
             s.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
@@ -2358,7 +2360,7 @@ class Rolight:
         return items
 
     def mode_gif(self, q):
-        footer = "↵ pegar el link · Ctrl+↵ pegar el GIF · «/gif» o «q» + espacio · ⌫ salir"
+        footer = "↵ copiar el GIF · Ctrl+↵ copiar el link · ⌫ salir"
         if not gif.api_key():
             return self.render([Item("Sacar una clave de Giphy", "gratis · developers.giphy.com/dashboard",
                                      "web-browser", lambda: core.open_url("https://developers.giphy.com/dashboard/")),
@@ -2375,9 +2377,8 @@ class Rolight:
                                          lambda: self.update() or False, "GIFs", close=False)], None, footer)
             if not res:
                 return self.render([], "<span alpha='60%'>Sin resultados</span>", footer)
-            self.render([Item(g["title"], "GIF",
-                              "image-x-generic", self._gif_link(g), "Tendencias" if not q else "GIFs",
-                              alt=self._gif_file(g), pixbuf_path=g.get("local"))
+            self.render([Item("", "", "image-x-generic", self._gif_file(g), "Tendencias" if not q else "GIFs",
+                              alt=self._gif_link(g), pixbuf_path=g.get("local"), pix_size=(300, 190))
                          for g in res], None, footer)
 
         if key in self.gif_cache:
@@ -2404,21 +2405,24 @@ class Rolight:
         self.later(0 if not q else 450, lambda gen: run_bg(finder, self.deliver(gen, found)))
 
     def _gif_link(self, g):
-        """Enter: copia el link y lo pega (los chats lo despliegan solos)."""
+        """Ctrl+Enter: copia el link del GIF."""
         def go():
             core.copy(g["page"] or g["url"])
-            core.spawn(["sh", "-c", "sleep 0.25; wtype -M ctrl v -m ctrl"])
+            core.notify("Link del GIF copiado")
         return go
 
     def _gif_file(self, g):
-        """Ctrl+Enter: baja el GIF, lo copia como imagen y lo pega."""
+        """Enter: baja el GIF (versión mediana) y lo copia como imagen para pegarlo donde quieras."""
         def go():
             def work():
-                path = gif.fetch(g["url"])
-                with open(path, "rb") as f:
-                    subprocess.run(["wl-copy", "-t", "image/gif"], stdin=f, timeout=10)
-                subprocess.run(["wtype", "-M", "ctrl", "v", "-m", "ctrl"], timeout=5)
-            threading.Thread(target=lambda: (time.sleep(0.25), work()), daemon=True).start()
+                try:
+                    path = gif.fetch(g["url"])
+                    with open(path, "rb") as f:
+                        subprocess.run(["wl-copy", "-t", "image/gif"], stdin=f, timeout=10)
+                    core.notify("GIF copiado", "Pegalo con Ctrl+V")
+                except Exception as e:  # noqa: BLE001
+                    core.notify("No se pudo copiar el GIF", str(e)[:100])
+            threading.Thread(target=work, daemon=True).start()
         return go
 
     def mode_music(self, q):

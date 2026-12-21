@@ -48,8 +48,10 @@ def _parse(data):
     for g in data.get("data", []):
         im = g.get("images", {})
         # miniatura animada chica para la lista; original para pegar
-        thumb = (im.get("fixed_width_small") or im.get("fixed_width") or {}).get("url", "")
-        orig = (im.get("original") or {}).get("url", "")
+        # vista previa: primer cuadro (estático, ~70 KB) en vez del GIF entero (~1,6 MB)
+        thumb = (im.get("downsized_still") or im.get("fixed_width_still") or {}).get("url", "")
+        # para copiar: 200 px y ~170 KB, nada de los 480 px / 6 MB del original
+        orig = (im.get("fixed_width_downsampled") or im.get("fixed_width") or im.get("downsized") or {}).get("url", "")
         if not (thumb and orig):
             continue
         out.append({"id": g.get("id", ""), "title": (g.get("title") or "GIF").strip() or "GIF",
