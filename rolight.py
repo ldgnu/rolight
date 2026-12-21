@@ -39,6 +39,7 @@ import usage  # noqa: E402
 import grafana  # noqa: E402
 import updates  # noqa: E402
 import acronis  # noqa: E402
+import gif  # noqa: E402
 
 APP_ID = "io.github.ldgnu.Rolight"
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,6 +75,7 @@ MODES = [
     ("z", "grafana", "Grafana", "utilities-system-monitor"),
     ("j", "updates", "Actualizaciones", "system-software-update"),
     ("l", "acronis", "Acronis", "document-save"),
+    ("q", "gif", "GIFs", "image-x-generic"),
 ]
 STAT_WORDS = ("cpu", "mem", "memoria", "ram", "temp", "temperatura", "disco", "disk", "bateria", "batería",
               "battery", "sistema", "stats", "procesos", "proc", "ventilador", "fan", "swap", "carga")
@@ -159,6 +161,7 @@ WORD_MODES = {"clima": "weather", "tiempo": "weather", "hora": "time", "ssh": "s
               "actualizaciones": "updates", "updates": "updates", "actualizar": "updates",
               "acronis": "acronis", "backup": "acronis", "backups": "acronis",
               "respaldos": "acronis", "respaldosacronis": "acronis",
+              "gif": "gif", "gifs": "gif", "giphy": "gif",
               "buscar": "files", "archivos": "files", "archivo": "files"}
 # palabras que, escritas en la búsqueda general, sugieren entrar al modo
 MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files",
@@ -169,6 +172,7 @@ MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files"
               "bw": "bitwarden contraseñas password claves usuario",
               "sessions": "sesiones claude opencode hermes agentes retomar",
               "music": "music musica música radio minitone reproducir escuchar jazz",
+              "gif": "gif gifs giphy meme animado",
               "notifs": "notificaciones notifications avisos alertas dunst silenciar molestar",
               "audio": "audio sonido volumen parlantes auriculares micrófono microfono mic placa codec",
               "usage": "consumo tokens cuota límites limite claude opencode suscripción suscripcion",
@@ -702,6 +706,7 @@ class Rolight:
         self._stats_timer = None
         self._music_timer = None
         self.music_cache = {}
+        self.gif_cache = {}
         self.notif_seen = None
         self.pix_cache = {}
         self.ai_answer = ""
@@ -1066,6 +1071,9 @@ class Rolight:
         self.confirm = None
         text = self.entry.get_text()
         if self.mode is None:
+            m = re.match(r"^/gif\s(.*)$", text, re.S)  # antes que «/» = archivos
+            if m:
+                return self.set_mode("gif", m.group(1))
             m = re.match(r"^([a-z=])\s(.*)$", text, re.S) or re.match(r"^([=/])(.*)$", text, re.S)
             if m and (m.group(1) in MODE_BY_KEY or m.group(1) == "/"):
                 key = "f" if m.group(1) == "/" else m.group(1)
@@ -1162,6 +1170,7 @@ class Rolight:
             "grafana": "Alertas activas de Grafana",
             "updates": "Paquetes pendientes",
             "acronis": "Backups de VMware en Acronis",
+            "gif": "Buscar GIF (vacío = tendencias)",
         }[self.mode]
 
     @staticmethod
@@ -2332,6 +2341,70 @@ class Rolight:
                               lambda s=songs, n=i: self._music_play(s, n), section, close=False,
                               alt=lambda s=songs, n=i: self._music_play(s, n, close=True)))
         return items
+
+    def mode_gif(self, q):
+        footer = "↵ pegar el link · Ctrl+↵ pegar el GIF · «/gif» o «q» + espacio · ⌫ salir"
+        if not gif.api_key():
+            return self.render([Item("Sacar una clave de Giphy", "gratis · developers.giphy.com/dashboard",
+                                     "web-browser", lambda: core.open_url("https://developers.giphy.com/dashboard/")),
+                                Item(f"Buscar «{q}» en giphy.com" if q else "Abrir giphy.com", "sin clave, en el navegador",
+                                     "web-browser", lambda: core.open_url(
+                                         "https://giphy.com/search/" + urllib.parse.quote(q) if q else "https://giphy.com"))],
+                               "<b>Falta la clave de Giphy</b>\n<span alpha='60%'>Guardala en "
+                               "~/.config/rolight/giphy.env como GIPHY_API_KEY=…</span>")
+        key = q.lower()
+
+        def show(res):
+            if not isinstance(res, list):
+                return self.render([Item("Reintentar", GLib.markup_escape_text(str(res))[:120], "view-refresh",
+                                         lambda: self.update() or False, "GIFs", close=False)], None, footer)
+            if not res:
+                return self.render([], "<span alpha='60%'>Sin resultados</span>", footer)
+            self.render([Item(g["title"], "GIF",
+                              "image-x-generic", self._gif_link(g), "Tendencias" if not q else "GIFs",
+                              alt=self._gif_file(g), pixbuf_path=g.get("local"))
+                         for g in res], None, footer)
+
+        if key in self.gif_cache:
+            return show(self.gif_cache[key])
+        self.render([], "<span alpha='60%'>Buscando GIFs…</span>", footer)
+
+        def finder():
+            res = gif.search(q)
+            from concurrent.futures import ThreadPoolExecutor
+
+            def thumb(g):
+                try:
+                    g["local"] = gif.fetch(g["thumb"])
+                except Exception:  # noqa: BLE001
+                    g["local"] = None
+                return g
+            with ThreadPoolExecutor(6) as ex:
+                return list(ex.map(thumb, res))
+
+        def found(res):
+            if isinstance(res, list):
+                self.gif_cache[key] = res
+            show(res)
+        self.later(0 if not q else 450, lambda gen: run_bg(finder, self.deliver(gen, found)))
+
+    def _gif_link(self, g):
+        """Enter: copia el link y lo pega (los chats lo despliegan solos)."""
+        def go():
+            core.copy(g["page"] or g["url"])
+            core.spawn(["sh", "-c", "sleep 0.25; wtype -M ctrl v -m ctrl"])
+        return go
+
+    def _gif_file(self, g):
+        """Ctrl+Enter: baja el GIF, lo copia como imagen y lo pega."""
+        def go():
+            def work():
+                path = gif.fetch(g["url"])
+                with open(path, "rb") as f:
+                    subprocess.run(["wl-copy", "-t", "image/gif"], stdin=f, timeout=10)
+                subprocess.run(["wtype", "-M", "ctrl", "v", "-m", "ctrl"], timeout=5)
+            threading.Thread(target=lambda: (time.sleep(0.25), work()), daemon=True).start()
+        return go
 
     def mode_music(self, q):
         missing = music.available()

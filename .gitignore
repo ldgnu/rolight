@@ -11,3 +11,4 @@ grafana.env
 
 # backups con fecha
 *.bak-*
+giphy.env

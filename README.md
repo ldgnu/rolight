@@ -22,7 +22,7 @@ todo desde una sola caja y sin sacar las manos del teclado.
 - **Instantáneo.** Queda residente y se muestra/oculta por D-Bus: no hay arranque en frío cada vez que lo abrís.
 - **Liviano.** Python + GTK3, sin Electron ni servicios extra. Los modos pesados (clima, Wi-Fi, archivos)
   corren en segundo plano y nunca congelan la interfaz.
-- **Todo en un lugar.** 21 modos con atajo de una letra. Escribís y los resultados se actualizan al vuelo.
+- **Todo en un lugar.** 27 modos con atajo de una letra. Escribís y los resultados se actualizan al vuelo.
 - **Sin compilar.** Son scripts: cloná, instalá las dependencias y listo.
 
 ## Capturas
@@ -47,6 +47,7 @@ Escribí la letra + espacio (o `Alt+letra`). Con la búsqueda vacía, `Backspace
 | Tecla | Modo | Qué hace | Necesita |
 |:---:|---|---|---|
 | — | Apps | Lanza aplicaciones, ordenadas por uso | — |
+| `q` | GIFs | Busca en Giphy (también `gif gatos` o `/gif gatos`); vacío = tendencias. ↵ pega el link, Ctrl+↵ pega el GIF. Clave gratis en `giphy.env` (`GIPHY_API_KEY=…`) | `wtype`, `wl-copy` |
 | `c` | Portapapeles | Historial con vista previa; copiar o pegar directo | `copyq`, `wtype` |
 | `f` | Archivos | Búsqueda rápida en `$HOME` | `fd` |
 | `g` | Web | Busca en el navegador; también abre URLs | — |
