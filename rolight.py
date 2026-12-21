@@ -1079,41 +1079,35 @@ class Rolight:
             self.show()
 
     def show(self):
-        x = y = None
-        fo_name = ""
+        fo = None
         h = 1080
         try:
             outs = json.loads(subprocess.run(["swaymsg", "-t", "get_outputs"],
                                              capture_output=True, text=True, timeout=1).stdout)
             fo = next(o for o in outs if o.get("focused"))
             h = fo["rect"]["height"]
-            x, y, fo_name = fo["rect"]["x"], fo["rect"]["y"], fo.get("name", "")
         except Exception:  # noqa: BLE001
             pass
-        # atamos la ventana a la salida con foco; el margen usa la altura de ESA
-        # salida (antes usaba la del monitor vertical y quedaba demasiado abajo)
+        # Se abre en el monitor con foco de sway (el que elegiste con teclado o mouse), no donde
+        # quedó el puntero. Se identifica por geometría; el modelo es el respaldo (NO el nombre
+        # DP-2/HDMI-A-1: Gdk no lo expone). El puntero queda como último recurso (sin sway).
         if hasattr(GtkLayerShell, "set_monitor"):
             disp = self.win.get_display()
             mon = None
-            # primero el monitor donde está el puntero (donde se hizo click)
-            try:
-                _s, px, py = disp.get_default_seat().get_pointer().get_position()
-                mon = disp.get_monitor_at_point(px, py)
-            except Exception:
-                mon = None
-            if mon is None and x is not None:
-                for i in range(disp.get_n_monitors()):
-                    m = disp.get_monitor(i)
-                    g = m.get_geometry()
-                    if g.x == x and g.y == y:
-                        mon = m
-                        break
-            if mon is None and fo_name:
-                for i in range(disp.get_n_monitors()):
-                    m = disp.get_monitor(i)
-                    if m.get_model() == fo_name:
-                        mon = m
-                        break
+            if fo:
+                r = fo["rect"]
+                mons = [disp.get_monitor(i) for i in range(disp.get_n_monitors())]
+                mon = next((m for m in mons if (m.get_geometry().x, m.get_geometry().y,
+                                                m.get_geometry().width, m.get_geometry().height)
+                            == (r["x"], r["y"], r["width"], r["height"])), None)
+                if mon is None:
+                    mon = next((m for m in mons if fo.get("model") and m.get_model() == fo["model"]), None)
+            if mon is None:
+                try:
+                    _s, px, py = disp.get_default_seat().get_pointer().get_position()
+                    mon = disp.get_monitor_at_point(px, py)
+                except Exception:  # noqa: BLE001
+                    mon = None
             if mon is not None:
                 GtkLayerShell.set_monitor(self.win, mon)
                 h = mon.get_geometry().height
