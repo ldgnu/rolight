@@ -2522,8 +2522,10 @@ class Rolight:
             def work():
                 try:
                     path = gif.fetch(g["url"])
-                    with open(path, "rb") as f:
-                        subprocess.run(["wl-copy", "-t", "image/gif"], stdin=f, timeout=10)
+                    # como archivo (text/uri-list): Teams, Slack, WhatsApp Web, el explorador… lo pegan
+                    # como adjunto animado; image/gif suelto lo ignoran casi todas las apps basadas en Chromium
+                    subprocess.run(["wl-copy", "-t", "text/uri-list"],
+                                   input=("file://" + urllib.parse.quote(path) + "\r\n").encode(), timeout=10)
                     core.notify("GIF copiado", "Pegalo con Ctrl+V")
                 except Exception as e:  # noqa: BLE001
                     core.notify("No se pudo copiar el GIF", str(e)[:100])
