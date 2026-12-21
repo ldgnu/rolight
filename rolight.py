@@ -1071,17 +1071,19 @@ class Rolight:
         self.confirm = None
         text = self.entry.get_text()
         if self.mode is None:
-            # «/modo …» entra a cualquier modo (palabra o letra); si no es un modo, «/» = archivos
+            # «/modo …» entra a cualquier modo (palabra o letra)
+            m = re.match(r"^/\s(.*)$", text, re.S)  # «/ nombre» = archivos
+            if m:
+                return self.set_mode("files", m.group(1))
             m = re.match(r"^/(\w+|=)\s(.*)$", text, re.S)
             if m:
                 w = m.group(1).lower()
                 mid = WORD_MODES.get(w) or (MODE_BY_KEY[w][1] if w in MODE_BY_KEY else None)
                 if mid:
                     return self.set_mode(mid, m.group(2))
-            m = re.match(r"^([a-z=])\s(.*)$", text, re.S) or re.match(r"^([=/])(.*)$", text, re.S)
-            if m and (m.group(1) in MODE_BY_KEY or m.group(1) == "/"):
-                key = "f" if m.group(1) == "/" else m.group(1)
-                return self.set_mode(MODE_BY_KEY[key][1], m.group(2))
+            m = re.match(r"^([a-z=])\s(.*)$", text, re.S) or re.match(r"^(=)(.*)$", text, re.S)
+            if m and m.group(1) in MODE_BY_KEY:
+                return self.set_mode(MODE_BY_KEY[m.group(1)][1], m.group(2))
             m = re.match(r"^(\w+)\s(.*)$", text)
             if m and m.group(1).lower() in WORD_MODES:
                 return self.set_mode(WORD_MODES[m.group(1).lower()], m.group(2))
@@ -1365,11 +1367,13 @@ class Rolight:
             return self.render([])
         if q.lower() in STAT_WORDS:
             return self.mode_stats("")
+        if q.startswith("/"):
+            return self.slash_hint(q[1:].strip())
         if q == "?":
             return self.render([Item(name, f"«{key}» + espacio  ·  Alt+{key}", icon,
                                      lambda m=mid: self.set_mode(m) or False, "Atajos", close=False)
                                 for key, mid, name, icon in MODES]
-                               + [Item("Buscar archivos rápido", "«buscar» o «/» + nombre · «buscar img», «buscar pdf»… por tipo", "system-file-manager",
+                               + [Item("Buscar archivos rápido", "«buscar» o «/ » + nombre · «buscar img», «buscar pdf»… por tipo", "system-file-manager",
                                        lambda: self.set_mode("files") or False, "Atajos", close=False)],
                                None, "↵ entrar al modo · Ctrl+↵ alternativa en cada resultado · Esc cerrar")
         card, items = self.calc_card(q)
@@ -1398,6 +1402,21 @@ class Rolight:
                 lambda: core.find_files(q), self.deliver(gen, lambda paths: self.render(
                     items + (self.file_items(paths[:6]) if isinstance(paths, list) else [])
                     + self.fallback_items(q), card))))
+
+    def slash_hint(self, w):
+        """«/gi…»: todavía se está escribiendo el modo; sugiere en vez de saltar a archivos."""
+        wl, seen, items = w.lower(), set(), []
+        for word, mid in list(WORD_MODES.items()) + [(k, m[1]) for k, m in MODE_BY_KEY.items()]:
+            if wl and word.startswith(wl) and mid not in seen:
+                seen.add(mid)
+                _, _, name, icon = MODE_BY_ID[mid]
+                items.append(Item(name, f"/{word} + espacio", icon,
+                                  lambda m=mid: self.set_mode(m) or False, "Modos", close=False))
+        if wl:
+            items.append(Item(f"Buscar archivos «{w}»", "o «/ nombre» (barra + espacio)", "system-file-manager",
+                              lambda: self.set_mode("files", w) or False, "Archivos", close=False))
+        self.render(items, None if items else "<span alpha='60%'>/modo + espacio · «/ » + nombre = archivos</span>",
+                    "↵ elegir · «/gif gatos» entra directo")
 
     def mode_clip(self, q):
         items = self.clip_items(q)

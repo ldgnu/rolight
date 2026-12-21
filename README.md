@@ -42,7 +42,7 @@ todo desde una sola caja y sin sacar las manos del teclado.
 
 ## Modos
 
-Escribí la letra + espacio (o `Alt+letra`). También sirve `/` + letra o palabra del modo (`/gif gatos`, `/clima`, `/u jazz`); si no es un modo, `/nombre` busca archivos. Con la búsqueda vacía, `Backspace` vuelve al inicio.
+Escribí la letra + espacio (o `Alt+letra`). También sirve `/` + letra o palabra del modo (`/gif gatos`, `/clima`, `/u jazz`); mientras escribís `/gi…` te sugiere el modo. Para buscar archivos: `/ nombre` (barra + espacio), `f nombre` o `buscar nombre`. Con la búsqueda vacía, `Backspace` vuelve al inicio.
 
 | Tecla | Modo | Qué hace | Necesita |
 |:---:|---|---|---|
