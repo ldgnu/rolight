@@ -1071,9 +1071,13 @@ class Rolight:
         self.confirm = None
         text = self.entry.get_text()
         if self.mode is None:
-            m = re.match(r"^/gif\s(.*)$", text, re.S)  # antes que «/» = archivos
+            # «/modo …» entra a cualquier modo (palabra o letra); si no es un modo, «/» = archivos
+            m = re.match(r"^/(\w+|=)\s(.*)$", text, re.S)
             if m:
-                return self.set_mode("gif", m.group(1))
+                w = m.group(1).lower()
+                mid = WORD_MODES.get(w) or (MODE_BY_KEY[w][1] if w in MODE_BY_KEY else None)
+                if mid:
+                    return self.set_mode(mid, m.group(2))
             m = re.match(r"^([a-z=])\s(.*)$", text, re.S) or re.match(r"^([=/])(.*)$", text, re.S)
             if m and (m.group(1) in MODE_BY_KEY or m.group(1) == "/"):
                 key = "f" if m.group(1) == "/" else m.group(1)
