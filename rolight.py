@@ -2466,16 +2466,10 @@ class Rolight:
                                "~/.config/rolight/giphy.env como GIPHY_API_KEY=…</span>")
         key = q.lower()
 
-        def show(res):
-            if not isinstance(res, list):
-                return self.render([Item("Reintentar", GLib.markup_escape_text(str(res))[:120], "view-refresh",
-                                         lambda: self.update() or False, "GIFs", close=False)], None, footer)
-            if not res:
-                return self.render([], "<span alpha='60%'>Sin resultados</span>", footer)
-            sec = "Tendencias" if not q else "GIFs"
-            tiles = [Item("", "", "image-x-generic", self._gif_file(g), sec, alt=self._gif_link(g),
-                          pixbuf_path=g.get("local"), pix_size=TILE) for g in res]
-            for t, g in zip(tiles, res):
+        def rows_of(gifs, sec):
+            tiles = [Item("", "", "image-x-generic", self._gif_file(g, q), sec, alt=self._gif_link(g, q),
+                          pixbuf_path=g.get("local") or gif.cached(g["thumb"]), pix_size=TILE) for g in gifs]
+            for t, g in zip(tiles, gifs):
                 t.gif_url = g["url"]
             rows = []
             for i in range(0, len(tiles), 3):
@@ -2484,15 +2478,37 @@ class Rolight:
                 row.action = lambda row=row: row.tiles[row.col].action()
                 row.alt = lambda row=row: row.tiles[row.col].alt()
                 rows.append(row)
-            self.render(rows, None, footer)
+            return rows
+
+        def before():
+            """Lo propio de abrir/escribir: los más usados (con la búsqueda vacía) y búsquedas anteriores."""
+            out = rows_of(gif.top_used(6), "Más usados") if not q else []
+            out += [Item(t, f"{n} {'vez' if n == 1 else 'veces'} · ↵ buscar de nuevo", "edit-find",
+                         lambda t=t: self.set_mode("gif", t) or False, "Búsquedas anteriores", close=False)
+                    for t, n in gif.recent_queries(q, 5 if not q else 3)]
+            return out
+
+        def show(res):
+            head = before()
+            if not isinstance(res, list):
+                return self.render(head + [Item("Reintentar", GLib.markup_escape_text(str(res))[:120], "view-refresh",
+                                                lambda: self.update() or False, "GIFs", close=False)], None, footer)
+            if not res and not head:
+                return self.render([], "<span alpha='60%'>Sin resultados</span>", footer)
+            self.render(head + rows_of(res, "Tendencias" if not q else "GIFs"), None, footer)
 
         if key in self.gif_cache:
             return show(self.gif_cache[key])
-        self.render([], "<span alpha='60%'>Buscando GIFs…</span>", footer)
+        head = before()
+        if head:  # ya hay algo útil para mostrar mientras llegan los resultados
+            self.render(head, "<span alpha='60%'>Buscando GIFs…</span>", footer)
+        else:
+            self.render([], "<span alpha='60%'>Buscando GIFs…</span>", footer)
 
         def finder():
-            res = gif.search(q)
             from concurrent.futures import ThreadPoolExecutor
+            res = gif.search(q)
+            used = gif.top_used(6) if not q else []
 
             def thumb(g):
                 try:
@@ -2501,6 +2517,7 @@ class Rolight:
                     g["local"] = None
                 return g
             with ThreadPoolExecutor(8) as ex:
+                list(ex.map(thumb, used))
                 return list(ex.map(thumb, res))
 
         def found(res):
@@ -2509,14 +2526,21 @@ class Rolight:
             show(res)
         self.later(0 if not q else 450, lambda gen: run_bg(finder, self.deliver(gen, found)))
 
-    def _gif_link(self, g):
+    def _gif_used(self, g, q):
+        try:
+            gif.record(g, q)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _gif_link(self, g, q=""):
         """Ctrl+Enter: copia el link del GIF."""
         def go():
             core.copy(g["page"] or g["url"])
             core.notify("Link del GIF copiado")
+            self._gif_used(g, q)
         return go
 
-    def _gif_file(self, g):
+    def _gif_file(self, g, q=""):
         """Enter: baja el GIF (versión mediana) y lo copia como imagen para pegarlo donde quieras."""
         def go():
             def work():
@@ -2527,6 +2551,7 @@ class Rolight:
                     subprocess.run(["wl-copy", "-t", "text/uri-list"],
                                    input=("file://" + urllib.parse.quote(path) + "\r\n").encode(), timeout=10)
                     core.notify("GIF copiado", "Pegalo con Ctrl+V")
+                    self._gif_used(g, q)
                 except Exception as e:  # noqa: BLE001
                     core.notify("No se pudo copiar el GIF", str(e)[:100])
             threading.Thread(target=work, daemon=True).start()

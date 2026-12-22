@@ -16,12 +16,14 @@ import json
 import os
 import sys
 import tempfile
+import time
 import urllib.parse
 import urllib.request
 
 HOME = os.path.expanduser("~")
 CONF = os.path.join(HOME, ".config", "rolight", "giphy.env")
 CACHE = os.path.join(HOME, ".cache", "rolight", "gif")
+STATE = os.path.join(HOME, ".local", "state", "rolight", "gif-history.json")
 API = "https://api.giphy.com/v1/gifs"
 UA = "rolight-gif/1.0"
 
@@ -89,6 +91,54 @@ def fetch(url, ext=".gif"):
             if os.path.exists(tmp):
                 os.unlink(tmp)
     return path
+
+
+# ── historial: los GIFs más usados y las búsquedas anteriores ────────
+def _load():
+    try:
+        with open(STATE, encoding="utf-8") as f:
+            d = json.load(f)
+        return {"gifs": d.get("gifs", {}), "queries": d.get("queries", {})}
+    except (OSError, ValueError):
+        return {"gifs": {}, "queries": {}}
+
+
+def record(g, q=""):
+    """Anota que se usó un GIF (y con qué búsqueda): lo que más se usa sale primero al abrir."""
+    d = _load()
+    now = time.time()
+    e = d["gifs"].setdefault(g["id"], {"n": 0})
+    e.update(n=e["n"] + 1, last=now, id=g["id"], title=g.get("title", "GIF"),
+             thumb=g["thumb"], url=g["url"], page=g.get("page", ""))
+    q = " ".join(q.lower().split())
+    if q:
+        qe = d["queries"].setdefault(q, {"n": 0})
+        qe.update(n=qe["n"] + 1, last=now)
+    os.makedirs(os.path.dirname(STATE), exist_ok=True)
+    tmp = STATE + f".{os.getpid()}.tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False)
+    os.replace(tmp, STATE)
+
+
+def top_used(n=6):
+    """Los GIFs más usados (empata el más reciente)."""
+    gs = sorted(_load()["gifs"].values(), key=lambda e: (e["n"], e["last"]), reverse=True)
+    return [{k: e[k] for k in ("id", "title", "thumb", "url", "page")} for e in gs[:n]]
+
+
+def recent_queries(prefix="", n=6):
+    """Búsquedas anteriores, la más reciente primero; con prefix, solo las que empiezan igual."""
+    p = " ".join(prefix.lower().split())
+    qs = [(q, e) for q, e in _load()["queries"].items() if q.startswith(p) and q != p]
+    qs.sort(key=lambda t: t[1]["last"], reverse=True)
+    return [(q, e["n"]) for q, e in qs[:n]]
+
+
+def cached(url, ext=".gif"):
+    """Ruta en el caché si ya está bajado; si no, None (sin tocar la red)."""
+    path = os.path.join(CACHE, hashlib.sha1(url.encode()).hexdigest()[:16] + ext)
+    return path if os.path.exists(path) and os.path.getsize(path) else None
 
 
 def main(argv):
