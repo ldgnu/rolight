@@ -22,7 +22,7 @@ todo desde una sola caja y sin sacar las manos del teclado.
 - **Instantáneo.** Queda residente y se muestra/oculta por D-Bus: no hay arranque en frío cada vez que lo abrís.
 - **Liviano.** Python + GTK3, sin Electron ni servicios extra. Los modos pesados (clima, Wi-Fi, archivos)
   corren en segundo plano y nunca congelan la interfaz.
-- **Todo en un lugar.** 21 modos con atajo de una letra. Escribís y los resultados se actualizan al vuelo.
+- **Todo en un lugar.** 27 modos que se entran con `/` + palabra. Escribís y los resultados se actualizan al vuelo.
 - **Sin compilar.** Son scripts: cloná, instalá las dependencias y listo.
 
 ## Capturas
@@ -42,32 +42,33 @@ todo desde una sola caja y sin sacar las manos del teclado.
 
 ## Modos
 
-Escribí la letra + espacio (o `Alt+letra`). Con la búsqueda vacía, `Backspace` vuelve al inicio.
+Escribí `/` + la palabra del modo + espacio (`/gif gatos`, `/clima`, `/musica jazz`, `/clip`); mientras escribís `/gi…` te sugiere el modo y `?` lista todos. Para buscar archivos: `/ nombre` (barra + espacio) o `/archivos nombre`. `=` + cuenta calcula directo. Con la búsqueda vacía, `Backspace` vuelve al inicio.
 
-| Tecla | Modo | Qué hace | Necesita |
+| Palabra | Modo | Qué hace | Necesita |
 |:---:|---|---|---|
 | — | Apps | Lanza aplicaciones, ordenadas por uso | — |
-| `c` | Portapapeles | Historial con vista previa; copiar o pegar directo | `copyq`, `wtype` |
-| `f` | Archivos | Búsqueda rápida en `$HOME` | `fd` |
-| `g` | Web | Busca en el navegador; también abre URLs | — |
-| `a` | IA | Pregunta a la IA y responde ahí mismo; Ctrl+↵ sigue la charla en terminal | `opencode` o `claude` |
-| `e` | Sesiones IA | Lista y retoma sesiones de Claude Code, OpenCode y Hermes en su carpeta | cualquiera de los tres |
-| `=` | Calcular | Calculadora segura | — |
-| `s` | SSH | Hosts de `~/.ssh/config` y `known_hosts` | `kitty` |
-| `r` | Remoto | Perfiles de escritorio remoto | `remmina` |
-| `v` | VPN | Conectar/desconectar VPNs (WireGuard, OpenVPN, OpenConnect…) | `nmcli` |
-| `w` | Wi-Fi | Escanear y conectar | `nmcli` |
-| `b` | Bluetooth | Conectar/desconectar dispositivos | `bluetoothctl` |
-| `m` | Monitores | Aplicar perfiles de pantallas | `kanshi` (sway) |
-| `t` | Clima | Clima y pronóstico vía wttr.in | internet |
-| `h` | Hora | Hora local o de cualquier ciudad | — |
-| `p` | Energía | Bloquear, suspender, cerrar sesión, reiniciar, apagar | `swaylock`, `systemd` |
-| `x` | Acciones | Volumen, brillo, media, capturas, wallpaper, teclado | ver abajo |
-| `k` | Bitwarden | Buscar y copiar contraseñas | `rbw` |
-| `i` | Sistema | CPU, memoria, temperatura, disco, batería, procesos | `btop` (opcional) |
-| `u` | Música | Radios (Radio Browser) y YouTube (`yt …`), con estado en vivo, pausa y lista | [`minitone`](https://github.com/ldgnu/minitone), `mpv` |
-| `n` | Notificaciones | Historial de dunst (nuevas arriba), silenciar, no molestar 1 h, limpiar | `dunst` |
-| `o` | Sonido | Qué suena por dónde y quién usa el mic; cambiar salida, micrófono y codec Bluetooth | `pactl` (PipeWire o PulseAudio) |
+| `/gif` | GIFs | Busca en Giphy ; vacío = tendencias. ↵ pega el link, Ctrl+↵ pega el GIF. Clave gratis en `giphy.env` (`GIPHY_API_KEY=…`) | `wtype`, `wl-copy` |
+| `/clip` | Portapapeles | Historial con vista previa; copiar o pegar directo | `copyq`, `wtype` |
+| `/archivos` | Archivos | Búsqueda rápida en `$HOME` | `fd` |
+| `/web` | Web | Busca en el navegador; también abre URLs | — |
+| `/ia` | IA | Pregunta a la IA y responde ahí mismo; Ctrl+↵ sigue la charla en terminal | `opencode` o `claude` |
+| `/sesiones` | Sesiones IA | Lista y retoma sesiones de Claude Code, OpenCode y Hermes en su carpeta | cualquiera de los tres |
+| `= (o /calc)` | Calcular | Calculadora segura | — |
+| `/ssh` | SSH | Hosts de `~/.ssh/config` y `known_hosts` | `kitty` |
+| `/rdp` | Remoto | Perfiles de escritorio remoto | `remmina` |
+| `/vpn` | VPN | Conectar/desconectar VPNs (WireGuard, OpenVPN, OpenConnect…) | `nmcli` |
+| `/wifi` | Wi-Fi | Escanear y conectar | `nmcli` |
+| `/bt` | Bluetooth | Conectar/desconectar dispositivos | `bluetoothctl` |
+| `/monitor` | Monitores | Aplicar perfiles de pantallas | `kanshi` (sway) |
+| `/clima` | Clima | Clima y pronóstico vía wttr.in | internet |
+| `/hora` | Hora | Hora local o de cualquier ciudad | — |
+| `/energia` | Energía | Bloquear, suspender, cerrar sesión, reiniciar, apagar | `swaylock`, `systemd` |
+| `/acciones` | Acciones | Volumen, brillo, media, capturas, wallpaper, teclado | ver abajo |
+| `/bw` | Bitwarden | Buscar y copiar contraseñas | `rbw` |
+| `/sistema` | Sistema | CPU, memoria, temperatura, disco, batería, procesos | `btop` (opcional) |
+| `/musica` | Música | Radios (Radio Browser) y YouTube (`yt …`), con estado en vivo, pausa y lista | [`minitone`](https://github.com/ldgnu/minitone), `mpv` |
+| `/notif` | Notificaciones | Historial de dunst (nuevas arriba), silenciar, no molestar 1 h, limpiar | `dunst` |
+| `/audio` | Sonido | Qué suena por dónde y quién usa el mic; cambiar salida, micrófono y codec Bluetooth | `pactl` (PipeWire o PulseAudio) |
 
 Cada modo solo usa su herramienta si la tenés: si falta, ese modo no anda, pero el resto sí.
 

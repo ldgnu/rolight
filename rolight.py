@@ -4,8 +4,8 @@
 Queda residente: la primera vez arranca, las siguientes solo muestra/oculta
 (ver el lanzador `rolight`). Los resultados se actualizan mientras escribís.
 
-Modos (letra + espacio, o Alt+letra; Backspace con la búsqueda vacía sale).
-Escribí «?» para ver la lista de atajos.
+Modos: «/» + palabra + espacio (/gif gatos, /clima, /musica jazz); Backspace con la
+búsqueda vacía sale. Escribí «?» para ver la lista.
 """
 import glob
 import json
@@ -39,41 +39,44 @@ import usage  # noqa: E402
 import grafana  # noqa: E402
 import updates  # noqa: E402
 import acronis  # noqa: E402
+import gif  # noqa: E402
 
 APP_ID = "io.github.ldgnu.Rolight"
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIDTH = 720
+TILE = (205, 150)  # cuadro de GIF en la cuadrícula (3 por fila)
 CLIP_DIR = os.path.join(core.CACHE, "clip")
 AI_SYSTEM = "Respondé en español rioplatense, breve y directo. Sin preámbulos."
 
 # tecla, id, nombre, ícono
 MODES = [
-    ("c", "clip", "Portapapeles", "edit-paste"),
-    ("f", "files", "Archivos", "system-file-manager"),
-    ("g", "web", "Web", "web-browser"),
-    ("a", "ai", "IA", "help-about"),
-    ("e", "sessions", "Sesiones IA", "document-open-recent"),
-    ("=", "calc", "Calcular", "accessories-calculator"),
-    ("s", "ssh", "SSH", "utilities-terminal"),
-    ("r", "rdp", "Remoto", "org.remmina.Remmina"),
-    ("v", "vpn", "VPN", "network-vpn"),
-    ("w", "wifi", "Wi-Fi", "network-wireless"),
-    ("b", "bt", "Bluetooth", "bluetooth"),
-    ("m", "monitor", "Monitores", "video-display"),
-    ("t", "weather", "Clima", "weather-few-clouds"),
-    ("h", "time", "Hora", "preferences-system-time"),
-    ("p", "power", "Energía", "system-shutdown"),
-    ("x", "actions", "Acciones", "system-run"),
-    ("k", "bw", "Bitwarden", "dialog-password"),
-    ("i", "stats", "Sistema", "utilities-system-monitor"),
-    ("u", "music", "Música", "audio-x-generic"),
-    ("n", "notifs", "Notificaciones", "preferences-system-notifications"),
-    ("o", "audio", "Sonido", "audio-speakers"),
-    ("y", "usage", "Consumo IA", "utilities-system-monitor"),
-    ("d", "calendar", "Calendario", "x-office-calendar"),
-    ("z", "grafana", "Grafana", "utilities-system-monitor"),
-    ("j", "updates", "Actualizaciones", "system-software-update"),
-    ("l", "acronis", "Acronis", "document-save"),
+    ("clip", "clip", "Portapapeles", "edit-paste"),
+    ("archivos", "files", "Archivos", "system-file-manager"),
+    ("web", "web", "Web", "web-browser"),
+    ("ia", "ai", "IA", "help-about"),
+    ("sesiones", "sessions", "Sesiones IA", "document-open-recent"),
+    ("calc", "calc", "Calcular", "accessories-calculator"),
+    ("ssh", "ssh", "SSH", "utilities-terminal"),
+    ("rdp", "rdp", "Remoto", "org.remmina.Remmina"),
+    ("vpn", "vpn", "VPN", "network-vpn"),
+    ("wifi", "wifi", "Wi-Fi", "network-wireless"),
+    ("bt", "bt", "Bluetooth", "bluetooth"),
+    ("monitor", "monitor", "Monitores", "video-display"),
+    ("clima", "weather", "Clima", "weather-few-clouds"),
+    ("hora", "time", "Hora", "preferences-system-time"),
+    ("energia", "power", "Energía", "system-shutdown"),
+    ("acciones", "actions", "Acciones", "system-run"),
+    ("bw", "bw", "Bitwarden", "dialog-password"),
+    ("sistema", "stats", "Sistema", "utilities-system-monitor"),
+    ("musica", "music", "Música", "audio-x-generic"),
+    ("notif", "notifs", "Notificaciones", "preferences-system-notifications"),
+    ("audio", "audio", "Sonido", "audio-speakers"),
+    ("uso", "usage", "Consumo IA", "utilities-system-monitor"),
+    ("calendario", "calendar", "Calendario", "x-office-calendar"),
+    ("grafana", "grafana", "Grafana", "utilities-system-monitor"),
+    ("updates", "updates", "Actualizaciones", "system-software-update"),
+    ("acronis", "acronis", "Acronis", "document-save"),
+    ("gif", "gif", "GIFs", "image-x-generic"),
 ]
 STAT_WORDS = ("cpu", "mem", "memoria", "ram", "temp", "temperatura", "disco", "disk", "bateria", "batería",
               "battery", "sistema", "stats", "procesos", "proc", "ventilador", "fan", "swap", "carga")
@@ -156,7 +159,7 @@ ACTIONS = [
      "theme-apply --go bw >/dev/null 2>&1 && notify-send -a Qwerty 'Tema' 'Blanco y negro' || notify-send -a Qwerty 'Tema' 'falló bw'",
      "Wallpaper y tema", False),
 ]
-MODE_BY_KEY = {m[0]: m for m in MODES}
+MODE_BY_KEY = {m[0]: m for m in MODES}  # palabra canónica -> modo
 MODE_BY_ID = {m[1]: m for m in MODES}
 WORD_MODES = {"clima": "weather", "tiempo": "weather", "hora": "time", "ssh": "ssh",
               "rdp": "rdp", "vnc": "rdp", "ia": "ai", "sesiones": "sessions", "web": "web", "calc": "calc",
@@ -174,6 +177,11 @@ WORD_MODES = {"clima": "weather", "tiempo": "weather", "hora": "time", "ssh": "s
               "actualizaciones": "updates", "updates": "updates", "actualizar": "updates",
               "acronis": "acronis", "backup": "acronis", "backups": "acronis",
               "respaldos": "acronis", "respaldosacronis": "acronis",
+              "gif": "gif", "gifs": "gif", "giphy": "gif",
+              "clip": "clip", "portapapeles": "clip", "clipboard": "clip",
+              "energia": "power", "energía": "power", "apagar": "power", "reiniciar": "power",
+              "acciones": "actions", "bw": "bw", "bitwarden": "bw", "claves": "bw",
+              "sistema": "stats", "stats": "stats", "procesos": "stats",
               "buscar": "files", "archivos": "files", "archivo": "files"}
 # palabras que, escritas en la búsqueda general, sugieren entrar al modo
 MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files",
@@ -184,6 +192,7 @@ MODE_HINTS = {"clip": "portapapeles clipboard copiar", "files": "archivos files"
               "bw": "bitwarden contraseñas password claves usuario",
               "sessions": "sesiones claude opencode hermes agentes retomar",
               "music": "music musica música radio minitone reproducir escuchar jazz",
+              "gif": "gif gifs giphy meme animado",
               "notifs": "notificaciones notifications avisos alertas dunst silenciar molestar",
               "audio": "audio sonido volumen parlantes auriculares micrófono microfono mic placa codec",
               "usage": "consumo tokens cuota límites limite claude opencode suscripción suscripcion",
@@ -228,6 +237,9 @@ window { background: transparent; }
 list { background: transparent; padding: 4px 0 6px 0; }
 row { border-radius: 9px; padding: 6px 10px; margin: 1px 8px; }
 row:selected { background: rgba(80, 164, 233, 0.85); }
+row.gridrow, row.gridrow:selected { background: transparent; padding: 3px 6px; }
+.tile { border: 3px solid transparent; border-radius: 10px; background: rgba(255, 255, 255, 0.05); }
+.tile-sel { border-color: rgba(80, 164, 233, 0.95); background: rgba(80, 164, 233, 0.18); }
 row:selected label { color: #ffffff; }
 .title { color: #CACCD3; font-size: 14px; }
 .sub { color: rgba(202, 204, 211, 0.5); font-size: 11px; }
@@ -267,10 +279,10 @@ def load_theme_css() -> bytes:
 
 class Item:
     def __init__(self, title, sub="", icon="", action=None, section="", alt=None,
-                 pixbuf_path=None, close=True):
+                 pixbuf_path=None, close=True, pix_size=None):
         self.title, self.sub, self.icon = title, sub, icon
         self.action, self.alt, self.section = action, alt, section
-        self.pixbuf_path, self.close = pixbuf_path, close
+        self.pixbuf_path, self.close, self.pix_size = pixbuf_path, close, pix_size
 
 
 def image_thumb(path, max_bytes=3 * 1024 * 1024):
@@ -729,6 +741,8 @@ class Rolight:
         self._stats_timer = None
         self._music_timer = None
         self.music_cache = {}
+        self.gif_cache = {}
+        self._anim = None
         self.notif_seen = None
         self.pix_cache = {}
         self.ai_answer = ""
@@ -803,7 +817,7 @@ class Rolight:
         for n, (key, mid, name, _) in enumerate(MODES):
             b = Gtk.Button()
             lbl = Gtk.Label()
-            lbl.set_markup(f"<span foreground='#50A4E9' weight='bold'>{GLib.markup_escape_text(key)}</span>  {name}")
+            lbl.set_markup(f"<span foreground='#50A4E9' weight='bold'>/{GLib.markup_escape_text(key)}</span>  {name}")
             b.add(lbl)
             b.get_style_context().add_class("chip")
             b.set_can_focus(False)
@@ -877,13 +891,14 @@ class Rolight:
     def _image(self, it):
         size = 32
         if it.pixbuf_path:
-            pb = self.pix_cache.get(it.pixbuf_path)
+            w, h = it.pix_size or (72, 48)
+            pb = self.pix_cache.get((it.pixbuf_path, w, h))
             if pb is None:
                 try:
-                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(it.pixbuf_path, 72, 48, True)
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(it.pixbuf_path, w, h, True)
                 except GLib.Error:
                     pb = False
-                self.pix_cache[it.pixbuf_path] = pb
+                self.pix_cache[(it.pixbuf_path, w, h)] = pb
             if pb:
                 return Gtk.Image.new_from_pixbuf(pb)
         icon = it.icon or "application-x-executable"
@@ -903,14 +918,29 @@ class Rolight:
     def _row(self, it):
         r = Gtk.ListBoxRow()
         r.item = it
+        if getattr(it, "tiles", None):
+            box = Gtk.Box(spacing=8)
+            r.tw = []
+            for n, t in enumerate(it.tiles):
+                eb = Gtk.EventBox()
+                eb.get_style_context().add_class("tile")
+                eb.set_size_request(TILE[0] + 6, TILE[1] + 6)
+                eb.add(self._image(t))
+                eb.connect("button-press-event", lambda _w, _e, r=r, n=n: self._tile_click(r, n))
+                box.pack_start(eb, False, False, 0)
+                r.tw.append(eb)
+            r.get_style_context().add_class("gridrow")
+            r.add(box)
+            return r
         box = Gtk.Box(spacing=12)
         box.pack_start(self._image(it), False, False, 0)
         texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         texts.set_valign(Gtk.Align.CENTER)
-        t = Gtk.Label(label=it.title, xalign=0)
-        t.set_ellipsize(Pango.EllipsizeMode.END)
-        t.get_style_context().add_class("title")
-        texts.pack_start(t, False, False, 0)
+        if it.title:
+            t = Gtk.Label(label=it.title, xalign=0)
+            t.set_ellipsize(Pango.EllipsizeMode.END)
+            t.get_style_context().add_class("title")
+            texts.pack_start(t, False, False, 0)
         if it.sub:
             s = Gtk.Label(label=it.sub, xalign=0)
             s.set_ellipsize(Pango.EllipsizeMode.MIDDLE)
@@ -920,7 +950,80 @@ class Rolight:
         r.add(box)
         return r
 
+    def _mark(self, row, on=True):
+        """Resalta el cuadro elegido de una fila-cuadrícula (los GIFs) y lo anima."""
+        for n, w in enumerate(getattr(row, "tw", [])):
+            ctx = w.get_style_context()
+            (ctx.add_class if on and n == row.item.col else ctx.remove_class)("tile-sel")
+        if getattr(row, "tw", None):
+            self._anim_start(row) if on else self._anim_stop()
+
+    def _anim_stop(self):
+        """Corta la animación en curso y deja el primer cuadro quieto."""
+        tok, self._anim = self._anim, None
+        if tok and tok.get("img") is not None and tok.get("still") is not None:
+            tok["img"].set_from_pixbuf(tok["still"])
+
+    def _anim_start(self, row):
+        self._anim_stop()
+        n = row.item.col
+        url = getattr(row.item.tiles[n], "gif_url", None)
+        if not url:
+            return
+        tok = {"img": None, "still": None}
+        self._anim = tok
+
+        def play(path):
+            if self._anim is not tok or not isinstance(path, str):
+                return
+            try:
+                anim = GdkPixbuf.PixbufAnimation.new_from_file(path)
+            except GLib.Error:
+                return
+            img = row.tw[n].get_child()
+            tok["img"], tok["still"] = img, img.get_pixbuf()
+            it = anim.get_iter(None)
+
+            def tick():
+                if self._anim is not tok:
+                    return False
+                pb = it.get_pixbuf()
+                f = min(TILE[0] / pb.get_width(), TILE[1] / pb.get_height())
+                img.set_from_pixbuf(pb.scale_simple(max(1, int(pb.get_width() * f)),
+                                                    max(1, int(pb.get_height() * f)),
+                                                    GdkPixbuf.InterpType.BILINEAR))
+                GLib.timeout_add(max(20, it.get_delay_time()), tick)
+                it.advance(None)
+                return False
+            tick()
+        run_bg(lambda: gif.fetch(url), play)
+
+    def _tile_click(self, row, n):
+        row.item.col = n
+        self.listbox.select_row(row)
+        self._mark(row)
+        self.activate(row.item, False)
+
+    def _tile_key(self, k):
+        """Izquierda/derecha entre cuadros de la fila elegida; True si lo manejó."""
+        row = self.listbox.get_selected_row()
+        if not row or not getattr(row.item, "tiles", None) or k not in (Gdk.KEY_Left, Gdk.KEY_Right):
+            return False
+        d = 1 if k == Gdk.KEY_Right else -1
+        n = row.item.col + d
+        if 0 <= n < len(row.item.tiles):
+            row.item.col = n
+            self._mark(row)
+        else:
+            self.move(d)
+            nxt = self.listbox.get_selected_row()
+            if nxt is not row and getattr(nxt.item, "tiles", None):
+                nxt.item.col = 0 if d > 0 else len(nxt.item.tiles) - 1
+                self._mark(nxt)
+        return True
+
     def render(self, items, card=None, footer=None, widget=None):
+        self._anim_stop()
         self.items = items
         for child in self.listbox.get_children():
             self.listbox.remove(child)
@@ -930,6 +1033,7 @@ class Rolight:
         first = self.listbox.get_row_at_index(0)
         if first:
             self.listbox.select_row(first)
+            self._mark(first)
         custom = widget is not None
         if custom:
             for child in self.custom_scroll.get_children():
@@ -987,7 +1091,12 @@ class Rolight:
         cur = self.listbox.get_selected_row()
         idx = cur.get_index() if cur else -1
         nxt = self.listbox.get_row_at_index(max(0, min(len(rows) - 1, idx + delta)))
+        if cur is not None and nxt is not cur:
+            self._mark(cur, False)
+            if getattr(nxt.item, "tiles", None):
+                nxt.item.col = min(getattr(cur.item, "col", 0), len(nxt.item.tiles) - 1)
         self.listbox.select_row(nxt)
+        self._mark(nxt)
         nxt.grab_focus()
         self.entry.grab_focus_without_selecting()
 
@@ -999,41 +1108,35 @@ class Rolight:
             self.show()
 
     def show(self):
-        x = y = None
-        fo_name = ""
+        fo = None
         h = 1080
         try:
             outs = json.loads(subprocess.run(["swaymsg", "-t", "get_outputs"],
                                              capture_output=True, text=True, timeout=1).stdout)
             fo = next(o for o in outs if o.get("focused"))
             h = fo["rect"]["height"]
-            x, y, fo_name = fo["rect"]["x"], fo["rect"]["y"], fo.get("name", "")
         except Exception:  # noqa: BLE001
             pass
-        # atamos la ventana a la salida con foco; el margen usa la altura de ESA
-        # salida (antes usaba la del monitor vertical y quedaba demasiado abajo)
+        # Se abre en el monitor con foco de sway (el que elegiste con teclado o mouse), no donde
+        # quedó el puntero. Se identifica por geometría; el modelo es el respaldo (NO el nombre
+        # DP-2/HDMI-A-1: Gdk no lo expone). El puntero queda como último recurso (sin sway).
         if hasattr(GtkLayerShell, "set_monitor"):
             disp = self.win.get_display()
             mon = None
-            # primero el monitor donde está el puntero (donde se hizo click)
-            try:
-                _s, px, py = disp.get_default_seat().get_pointer().get_position()
-                mon = disp.get_monitor_at_point(px, py)
-            except Exception:
-                mon = None
-            if mon is None and x is not None:
-                for i in range(disp.get_n_monitors()):
-                    m = disp.get_monitor(i)
-                    g = m.get_geometry()
-                    if g.x == x and g.y == y:
-                        mon = m
-                        break
-            if mon is None and fo_name:
-                for i in range(disp.get_n_monitors()):
-                    m = disp.get_monitor(i)
-                    if m.get_model() == fo_name:
-                        mon = m
-                        break
+            if fo:
+                r = fo["rect"]
+                mons = [disp.get_monitor(i) for i in range(disp.get_n_monitors())]
+                mon = next((m for m in mons if (m.get_geometry().x, m.get_geometry().y,
+                                                m.get_geometry().width, m.get_geometry().height)
+                            == (r["x"], r["y"], r["width"], r["height"])), None)
+                if mon is None:
+                    mon = next((m for m in mons if fo.get("model") and m.get_model() == fo["model"]), None)
+            if mon is None:
+                try:
+                    _s, px, py = disp.get_default_seat().get_pointer().get_position()
+                    mon = disp.get_monitor_at_point(px, py)
+                except Exception:  # noqa: BLE001
+                    mon = None
             if mon is not None:
                 GtkLayerShell.set_monitor(self.win, mon)
                 h = mon.get_geometry().height
@@ -1054,6 +1157,7 @@ class Rolight:
         return False
 
     def hide(self):
+        self._anim_stop()
         self.win.hide()
         self.reset()
 
@@ -1095,13 +1199,16 @@ class Rolight:
         self.confirm = None
         text = self.entry.get_text()
         if self.mode is None:
-            m = re.match(r"^([a-z=])\s(.*)$", text, re.S) or re.match(r"^([=/])(.*)$", text, re.S)
-            if m and (m.group(1) in MODE_BY_KEY or m.group(1) == "/"):
-                key = "f" if m.group(1) == "/" else m.group(1)
-                return self.set_mode(MODE_BY_KEY[key][1], m.group(2))
-            m = re.match(r"^(\w+)\s(.*)$", text)
+            # «/modo …» entra a cualquier modo por su palabra; «/ nombre» busca archivos
+            m = re.match(r"^/\s(.*)$", text, re.S)
+            if m:
+                return self.set_mode("files", m.group(1))
+            m = re.match(r"^/(\w+)\s(.*)$", text, re.S)
             if m and m.group(1).lower() in WORD_MODES:
                 return self.set_mode(WORD_MODES[m.group(1).lower()], m.group(2))
+            m = re.match(r"^=(.*)$", text, re.S)
+            if m:
+                return self.set_mode("calc", m.group(1))
         if self.mode == "ai":
             self.ai_answer = ""
         self.update()
@@ -1109,9 +1216,10 @@ class Rolight:
     def on_key(self, _w, ev):
         k = ev.keyval
         ctrl = bool(ev.state & Gdk.ModifierType.CONTROL_MASK)
-        alt = bool(ev.state & Gdk.ModifierType.MOD1_MASK)
         if k == Gdk.KEY_Escape:
             self.hide()
+            return True
+        if self.mode == "gif" and self._tile_key(k):
             return True
         if k in (Gdk.KEY_Down, Gdk.KEY_Tab) or (ctrl and k in (Gdk.KEY_n, Gdk.KEY_j)):
             self.move(1)
@@ -1131,11 +1239,6 @@ class Rolight:
             self.mode, self.confirm = None, None
             self.update()
             return True
-        if alt:
-            ch = chr(Gdk.keyval_to_unicode(k) or 0).lower()
-            if ch in MODE_BY_KEY:
-                self.set_mode(MODE_BY_KEY[ch][1])
-                return True
         return False
 
     def activate(self, it, alt):
@@ -1191,6 +1294,7 @@ class Rolight:
             "grafana": "Alertas activas de Grafana",
             "updates": "Paquetes pendientes",
             "acronis": "Backups de VMware en Acronis",
+            "gif": "Buscar GIF (vacío = tendencias)",
         }[self.mode]
 
     @staticmethod
@@ -1381,11 +1485,13 @@ class Rolight:
             return self.render([])
         if q.lower() in STAT_WORDS:
             return self.mode_stats("")
+        if q.startswith("/"):
+            return self.slash_hint(q[1:].strip())
         if q == "?":
-            return self.render([Item(name, f"«{key}» + espacio  ·  Alt+{key}", icon,
+            return self.render([Item(name, f"/{key} + espacio", icon,
                                      lambda m=mid: self.set_mode(m) or False, "Atajos", close=False)
                                 for key, mid, name, icon in MODES]
-                               + [Item("Buscar archivos rápido", "«buscar» o «/» + nombre · «buscar img», «buscar pdf»… por tipo", "system-file-manager",
+                               + [Item("Buscar archivos rápido", "«/ » + nombre · «buscar img», «buscar pdf»… por tipo", "system-file-manager",
                                        lambda: self.set_mode("files") or False, "Atajos", close=False)],
                                None, "↵ entrar al modo · Ctrl+↵ alternativa en cada resultado · Esc cerrar")
         card, items = self.calc_card(q)
@@ -1398,7 +1504,7 @@ class Rolight:
             for mid, words in MODE_HINTS.items():
                 key, _, name, icon = MODE_BY_ID[mid]
                 if any(w.startswith(ql) for w in words.split()):
-                    items.append(Item(name, f"modo · atajo «{key}» + espacio o Alt+{key}", icon,
+                    items.append(Item(name, f"modo · /{key} + espacio", icon,
                                       lambda m=mid: self.set_mode(m) or False, "Modos", close=False))
         items += self.app_items(q)
         items += self.action_items(q, 5) if len(q) >= 3 else []
@@ -1414,6 +1520,21 @@ class Rolight:
                 lambda: core.find_files(q), self.deliver(gen, lambda paths: self.render(
                     items + (self.file_items(paths[:6]) if isinstance(paths, list) else [])
                     + self.fallback_items(q), card))))
+
+    def slash_hint(self, w):
+        """«/gi…»: todavía se está escribiendo el modo; sugiere en vez de saltar a archivos."""
+        wl, seen, items = w.lower(), set(), []
+        for word, mid in WORD_MODES.items():
+            if wl and word.startswith(wl) and mid not in seen:
+                seen.add(mid)
+                _, _, name, icon = MODE_BY_ID[mid]
+                items.append(Item(name, f"/{word} + espacio", icon,
+                                  lambda m=mid: self.set_mode(m) or False, "Modos", close=False))
+        if wl:
+            items.append(Item(f"Buscar archivos «{w}»", "o «/ nombre» (barra + espacio)", "system-file-manager",
+                              lambda: self.set_mode("files", w) or False, "Archivos", close=False))
+        self.render(items, None if items else "<span alpha='60%'>/modo + espacio · «/ » + nombre = archivos</span>",
+                    "↵ elegir · «/gif gatos» entra directo")
 
     def mode_clip(self, q):
         items = self.clip_items(q)
@@ -2361,6 +2482,109 @@ class Rolight:
                               lambda s=songs, n=i: self._music_play(s, n), section, close=False,
                               alt=lambda s=songs, n=i: self._music_play(s, n, close=True)))
         return items
+
+    def mode_gif(self, q):
+        footer = "←→↑↓ elegir · ↵ copiar el GIF · Ctrl+↵ copiar el link · ⌫ salir"
+        if not gif.api_key():
+            return self.render([Item("Sacar una clave de Giphy", "gratis · developers.giphy.com/dashboard",
+                                     "web-browser", lambda: core.open_url("https://developers.giphy.com/dashboard/")),
+                                Item(f"Buscar «{q}» en giphy.com" if q else "Abrir giphy.com", "sin clave, en el navegador",
+                                     "web-browser", lambda: core.open_url(
+                                         "https://giphy.com/search/" + urllib.parse.quote(q) if q else "https://giphy.com"))],
+                               "<b>Falta la clave de Giphy</b>\n<span alpha='60%'>Guardala en "
+                               "~/.config/rolight/giphy.env como GIPHY_API_KEY=…</span>")
+        key = q.lower()
+
+        def rows_of(gifs, sec):
+            tiles = [Item("", "", "image-x-generic", self._gif_file(g, q), sec, alt=self._gif_link(g, q),
+                          pixbuf_path=g.get("local") or gif.cached(g["thumb"]), pix_size=TILE) for g in gifs]
+            for t, g in zip(tiles, gifs):
+                t.gif_url = g["url"]
+            rows = []
+            for i in range(0, len(tiles), 3):
+                row = Item("", "", "", None, sec)
+                row.tiles, row.col = tiles[i:i + 3], 0
+                row.action = lambda row=row: row.tiles[row.col].action()
+                row.alt = lambda row=row: row.tiles[row.col].alt()
+                rows.append(row)
+            return rows
+
+        def before():
+            """Lo propio de abrir/escribir: los más usados (con la búsqueda vacía) y búsquedas anteriores."""
+            out = rows_of(gif.top_used(6), "Más usados") if not q else []
+            out += [Item(t, f"{n} {'vez' if n == 1 else 'veces'} · ↵ buscar de nuevo", "edit-find",
+                         lambda t=t: self.set_mode("gif", t) or False, "Búsquedas anteriores", close=False)
+                    for t, n in gif.recent_queries(q, 5 if not q else 3)]
+            return out
+
+        def show(res):
+            head = before()
+            if not isinstance(res, list):
+                return self.render(head + [Item("Reintentar", GLib.markup_escape_text(str(res))[:120], "view-refresh",
+                                                lambda: self.update() or False, "GIFs", close=False)], None, footer)
+            if not res and not head:
+                return self.render([], "<span alpha='60%'>Sin resultados</span>", footer)
+            self.render(head + rows_of(res, "Tendencias" if not q else "GIFs"), None, footer)
+
+        if key in self.gif_cache:
+            return show(self.gif_cache[key])
+        head = before()
+        if head:  # ya hay algo útil para mostrar mientras llegan los resultados
+            self.render(head, "<span alpha='60%'>Buscando GIFs…</span>", footer)
+        else:
+            self.render([], "<span alpha='60%'>Buscando GIFs…</span>", footer)
+
+        def finder():
+            from concurrent.futures import ThreadPoolExecutor
+            res = gif.search(q)
+            used = gif.top_used(6) if not q else []
+
+            def thumb(g):
+                try:
+                    g["local"] = gif.fetch(g["thumb"])
+                except Exception:  # noqa: BLE001
+                    g["local"] = None
+                return g
+            with ThreadPoolExecutor(8) as ex:
+                list(ex.map(thumb, used))
+                return list(ex.map(thumb, res))
+
+        def found(res):
+            if isinstance(res, list):
+                self.gif_cache[key] = res
+            show(res)
+        self.later(0 if not q else 450, lambda gen: run_bg(finder, self.deliver(gen, found)))
+
+    def _gif_used(self, g, q):
+        try:
+            gif.record(g, q)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _gif_link(self, g, q=""):
+        """Ctrl+Enter: copia el link del GIF."""
+        def go():
+            core.copy(g["page"] or g["url"])
+            core.notify("Link del GIF copiado")
+            self._gif_used(g, q)
+        return go
+
+    def _gif_file(self, g, q=""):
+        """Enter: baja el GIF (versión mediana) y lo copia como imagen para pegarlo donde quieras."""
+        def go():
+            def work():
+                try:
+                    path = gif.fetch(g["url"])
+                    # como archivo (text/uri-list): Teams, Slack, WhatsApp Web, el explorador… lo pegan
+                    # como adjunto animado; image/gif suelto lo ignoran casi todas las apps basadas en Chromium
+                    subprocess.run(["wl-copy", "-t", "text/uri-list"],
+                                   input=("file://" + urllib.parse.quote(path) + "\r\n").encode(), timeout=10)
+                    core.notify("GIF copiado", "Pegalo con Ctrl+V")
+                    self._gif_used(g, q)
+                except Exception as e:  # noqa: BLE001
+                    core.notify("No se pudo copiar el GIF", str(e)[:100])
+            threading.Thread(target=work, daemon=True).start()
+        return go
 
     def mode_music(self, q):
         missing = music.available()
