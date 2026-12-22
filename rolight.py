@@ -1117,6 +1117,16 @@ class Rolight:
             h = fo["rect"]["height"]
         except Exception:  # noqa: BLE001
             pass
+        if fo is None:
+            # qwertywm (sin sway): «qwertywmctl get state» trae la salida enfocada con su geometría
+            try:
+                st = json.loads(subprocess.run(["qwertywmctl", "get", "state"],
+                                               capture_output=True, text=True, timeout=1).stdout)
+                o = next(o for o in st.get("outputs", []) if o.get("focused"))
+                fo = {"rect": {k: o[k] for k in ("x", "y", "width", "height")}}
+                h = fo["rect"]["height"]
+            except Exception:  # noqa: BLE001
+                pass
         # Se abre en el monitor con foco de sway (el que elegiste con teclado o mouse), no donde
         # quedó el puntero. Se identifica por geometría; el modelo es el respaldo (NO el nombre
         # DP-2/HDMI-A-1: Gdk no lo expone). El puntero queda como último recurso (sin sway).
