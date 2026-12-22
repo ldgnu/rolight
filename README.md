@@ -25,6 +25,20 @@ todo desde una sola caja y sin sacar las manos del teclado.
 - **Todo en un lugar.** 27 modos que se entran con `/` + palabra. Escribís y los resultados se actualizan al vuelo.
 - **Sin compilar.** Son scripts: cloná, instalá las dependencias y listo.
 
+## Novedades recientes
+
+- **Modos con `/palabra`:** `/clip`, `/archivos`, `/gif`, `/clima`, `/musica`, `/audio`,
+  `/notif`, `/acciones`, `/sistema`, etc. (`?` lista todos; `/` sugiere mientras escribís;
+  `/ nombre` busca archivos; `=` calcula).
+- **GIFs con Giphy:** modo `/gif` con búsqueda, tendencias, más usados e historial de
+  búsquedas; `↵` copia el GIF como archivo y `Ctrl+↵` copia el link.
+- **Monitor con foco:** el panel se abre en el monitor enfocado (sway vía `swaymsg`,
+  con fallback a `qwertywmctl` en qwertywm y al puntero como último recurso).
+- **Apariencia:** `~/.config/rolight/theme.css` externo, `ROLIGHT_ICON_THEME` para el tema
+  de íconos, íconos simbólicos vía CSS y acciones de tema en `/acciones`
+  (`qwerty-themes`).
+- **CLI headless:** `cli.py` con JSON para asistentes de voz y SSH (ver [cli.md](cli.md)).
+
 ## Capturas
 
 | | |
@@ -47,7 +61,7 @@ Escribí `/` + la palabra del modo + espacio (`/gif gatos`, `/clima`, `/musica j
 | Palabra | Modo | Qué hace | Necesita |
 |:---:|---|---|---|
 | — | Apps | Lanza aplicaciones, ordenadas por uso | — |
-| `/gif` | GIFs | Busca en Giphy ; vacío = tendencias. ↵ pega el link, Ctrl+↵ pega el GIF. Clave gratis en `giphy.env` (`GIPHY_API_KEY=…`) | `wtype`, `wl-copy` |
+| `/gif` | GIFs | Busca en Giphy; vacío = tendencias. `↵` copia el GIF como archivo (para pegar en Teams/Slack), `Ctrl+↵` copia el link. Sin clave ofrece abrir Giphy; clave gratis en `giphy.env` (`GIPHY_API_KEY=…`) | `wtype`, `wl-copy` |
 | `/clip` | Portapapeles | Historial con vista previa; copiar o pegar directo | `copyq`, `wtype` |
 | `/archivos` | Archivos | Búsqueda rápida en `$HOME` | `fd` |
 | `/web` | Web | Busca en el navegador; también abre URLs | — |
@@ -63,7 +77,7 @@ Escribí `/` + la palabra del modo + espacio (`/gif gatos`, `/clima`, `/musica j
 | `/clima` | Clima | Clima y pronóstico vía wttr.in | internet |
 | `/hora` | Hora | Hora local o de cualquier ciudad | — |
 | `/energia` | Energía | Bloquear, suspender, cerrar sesión, reiniciar, apagar | `swaylock`, `systemd` |
-| `/acciones` | Acciones | Volumen, brillo, media, capturas, wallpaper, teclado | ver abajo |
+| `/acciones` | Acciones | Volumen, brillo, media, capturas, wallpaper, temas, teclado | ver abajo |
 | `/bw` | Bitwarden | Buscar y copiar contraseñas | `rbw` |
 | `/sistema` | Sistema | CPU, memoria, temperatura, disco, batería, procesos | `btop` (opcional) |
 | `/musica` | Música | Radios (Radio Browser) y YouTube (`yt …`), con estado en vivo, pausa y lista | [`minitone`](https://github.com/ldgnu/minitone), `mpv` |
@@ -73,10 +87,12 @@ Escribí `/` + la palabra del modo + espacio (`/gif gatos`, `/clima`, `/musica j
 Cada modo solo usa su herramienta si la tenés: si falta, ese modo no anda, pero el resto sí.
 
 La tabla de arriba es de la **versión GTK** (Wayland). En la **versión rofi** (X11)
-llegan escribiendo letra + espacio: Portapapeles, Bluetooth, Wi-Fi, VPN, Bitwarden,
-Sesiones IA y Sistema. Las que no existen ahí son **Monitores** y **Acciones**
-(volumen, brillo, capturas), porque dependen de `swaymsg`/`kanshi`, y **Música**, **Notificaciones** y **Sonido**, que por ahora son solo GTK. Está detallado
-en la [sección de i3](#configuración-por-window-manager).
+se escribe la palabra del modo (o su inicial) + espacio y Enter: Portapapeles,
+Bluetooth, Wi-Fi, VPN, Bitwarden, Sesiones IA y Sistema (además de archivos, web,
+IA, SSH/RDP, clima, hora y calculadora). Las que no existen ahí son **Monitores** y
+**Acciones** (volumen, brillo, capturas), porque dependen de `swaymsg`/`kanshi`, y
+**GIFs**, **Música**, **Notificaciones** y **Sonido**, que por ahora son solo GTK.
+Está detallado en la [sección de i3](#configuración-por-window-manager).
 
 ---
 
@@ -98,7 +114,10 @@ rolight trae **dos interfaces** que comparten la misma lógica:
 | **GNOME** | `rolight-rofi` | 🟡 Mutter no soporta layer-shell: usá la versión rofi |
 
 > Lo único atado a sway: el modo **Monitores** (kanshi + `swaymsg`), las acciones de
-> **teclado** y **recargar sway**. Cerrar sesión detecta solo sway, Hyprland, i3 o cualquier sesión de systemd.
+> **teclado** y **recargar sway**. **Abrir en el monitor con foco** usa `swaymsg -t
+> get_outputs`; si no hay sway o falla, en qwertywm consulta `qwertywmctl get state`
+> (salida `focused`, por geometría) y, como último recurso, usa el puntero. Cerrar
+> sesión detecta solo sway, Hyprland, i3 o cualquier sesión de systemd.
 
 ---
 
@@ -184,14 +203,16 @@ sudo apt install xclip rofi    # Ubuntu
 ```
 </details>
 
-**Fuentes e íconos:** el estilo usa *SF Pro Display*, *JetBrainsMono Nerd Font* y el tema de íconos
-*WhiteSur-dark*. Si no los tenés, GTK usa los de tu sistema y funciona igual.
+**Fuentes e íconos:** el estilo GTK usa *SF Pro Display* y *JetBrainsMono Nerd Font*;
+los íconos salen del tema del sistema por defecto (podés fijar otro con
+`ROLIGHT_ICON_THEME`, p. ej. `WhiteSur-dark`, o convertir los íconos a simbólicos desde
+`theme.css`). Si faltan esas fuentes, GTK usa las del sistema y funciona igual.
 
 ### 3. Probalo
 
 ```sh
 rolight          # abre / cierra
-rolight calc     # abre directo en un modo (clip, wifi, bt, power, monitor, vpn, ...)
+rolight calc     # abre directo en un modo (clip, wifi, bt, power, monitor, vpn, gif, ...)
 ```
 
 ---
@@ -200,6 +221,9 @@ rolight calc     # abre directo en un modo (clip, wifi, bt, power, monitor, vpn,
 
 La idea es siempre la misma: **arrancar el daemon al iniciar sesión** (para que abra al instante) y
 **asignar un atajo**. La ventana de la IA y el clima completo usan la clase `rolight-ai`: conviene que flote.
+El panel se abre en el monitor con foco: en sway usa `swaymsg -t get_outputs`, en
+qwertywm cae a `qwertywmctl get state` (salida `focused` por geometría) y, si no,
+queda donde esté el puntero.
 
 <details open>
 <summary><b>sway</b> — <code>~/.config/sway/config</code></summary>
@@ -211,6 +235,7 @@ bindsym $mod+d      exec rolight
 bindsym $mod+c      exec rolight clip
 bindsym $mod+n      exec rolight wifi
 bindsym $mod+b      exec rolight bt
+bindsym $mod+g      exec rolight gif
 bindsym $mod+Escape exec rolight power
 
 for_window [app_id="rolight-ai"] floating enable, resize set 960 640, move position center
@@ -227,6 +252,7 @@ bind = SUPER, D,      exec, rolight
 bind = SUPER, C,      exec, rolight clip
 bind = SUPER, N,      exec, rolight wifi
 bind = SUPER, B,      exec, rolight bt
+bind = SUPER, G,      exec, rolight gif
 bind = SUPER, Escape, exec, rolight power
 
 windowrulev2 = float,         class:^(rolight-ai)$
@@ -249,8 +275,8 @@ for_window [class="rolight-ai"] floating enable, resize set 960 640, move positi
 
 No hace falta daemon ni autostart: la versión rofi abre y cierra al vuelo.
 
-**Modos por prefijo.** La versión rofi no tiene teclas de modo como la GTK: se
-escriben en el lanzador letra + espacio y se pulsa Enter.
+**Modos por prefijo.** La versión rofi no usa la barra `/` de la GTK (ahí `/` busca
+archivos): se escribe la palabra del modo (o su inicial) + espacio y se pulsa Enter.
 
 | Escribís | Modo |
 | --- | --- |
@@ -332,26 +358,56 @@ Cualquier compositor con `wlr-layer-shell` sirve.
 |---|---|
 | Terminal, buscador web, ciudad del clima | arriba de todo en `core.py` |
 | IA: `opencode` o `claude` | `AI_BACKEND` en `core.py` |
-| Acciones rápidas (modo `x`) | lista `ACTIONS` en `rolight.py` |
-| Colores, tamaños y fuentes | bloque `CSS` en `rolight.py` |
+| Acciones rápidas (`/acciones`) | lista `ACTIONS` en `rolight.py` |
+| Colores, tamaños y fuentes | `~/.config/rolight/theme.css`; si no existe, el bloque `CSS` de `rolight.py` |
+| Tema de íconos | variable `ROLIGHT_ICON_THEME` (si está vacía, no fuerza WhiteSur) |
+| Temas de color del escritorio | acciones de tema en `/acciones` (`theme-apply --go …` de `qwerty-themes`) |
 | Ancho del panel | `WIDTH` en `rolight.py` |
 | Tema de la versión rofi | `rolight.rasi` |
 | Imagen de la pantalla de bloqueo | `~/.config/rolight/lock.png` o la variable `ROLIGHT_LOCK_IMAGE` |
 
+### Tema y apariencia
+
+`rolight.py` carga `~/.config/rolight/theme.css` si existe y, si no, usa el `CSS`
+embebido (identidad blanco y negro). Es CSS de GTK3: ahí van colores, tamaños y fuentes;
+también se pueden forzar íconos simbólicos con `-gtk-icon-style: symbolic` en `image`.
+
+El CSS se lee una sola vez al arrancar el panel: después de editarlo hay que reiniciar
+rolight (cerrar el daemon y volver a abrirlo) para que tome los cambios.
+
+El tema de íconos no se fuerza si `ROLIGHT_ICON_THEME` está vacío; definilo (por ejemplo
+`ROLIGHT_ICON_THEME=WhiteSur-dark`) si querés uno puntual.
+
+En `/acciones` también están los **temas de color** (Blade Runner 1982, Blade Runner
+2049, Blade Runner Joi, Matrix y blanco y negro). Llaman a
+`theme-apply --go <tema>` del sistema de temas `qwerty-themes` y avisan por notificación
+si salió bien o falló.
+
 ### Personalizaciones propias (`local.py`)
 
-Si creás `~/.config/rolight/local.py`, rolight lo carga al arrancar y git lo ignora: sirve para cambios
-tuyos que no querés subir. Tiene que exponer `setup(r)`, donde `r` es el módulo de rolight:
+El loader actual busca `local.py` **junto a `rolight.py`** (en la instalación
+vendorizada `~/.local/share/rolight/local.py`, o en el directorio del repo). Rolight lo
+carga al arrancar y git lo ignora (`local.py` está en `.gitignore`): sirve para cambios
+tuyos que no querés subir. Tiene que exponer `setup(r)`, donde `r` es el módulo de
+rolight:
 
 ```python
 def setup(r):
-    # sumar una acción al modo x
+    # sumar una acción a /acciones
     r.ACTIONS.append(("Abrir Obsidian", "notas obsidian", "obsidian", "obsidian", "Apps", False))
+    # sumar un modo: entrada en MODES, palabra en WORD_MODES y método en Rolight
+    # r.MODES.append(("notas", "notas", "Notas", "text-x-generic"))
+    # r.WORD_MODES["notas"] = "notas"
     # o reemplazar un modo entero: r.Rolight.mode_vpn = mi_mode_vpn
 ```
 
-Algunas acciones del modo `x` llaman a scripts propios en `~/.scripts/` (historial de notificaciones,
-selector de tema): reemplazalas por las tuyas o borralas.
+Las acciones de `/acciones` ya usan los propios scripts del repo (`rolight`, `notifs.py`)
+y `theme-apply` de `qwerty-themes`; si no tenés alguno, borrá o reemplazá la acción desde
+`local.py`.
+
+Si querés separar tus cambios, podés tener además un módulo local extra (p. ej.
+`unified.py`) junto a `local.py` e importarlo desde ahí; no hace falta tocar ni commitear
+nada del repo.
 
 ## Archivos
 
@@ -359,12 +415,30 @@ selector de tema): reemplazalas por las tuyas o borralas.
 rolight         lanzador: muestra/oculta por D-Bus o arranca el daemon
 rolight.py      interfaz GTK3 + layer-shell (versión principal)
 core.py         lógica compartida; también es el script de modo para rofi
+gif.py          buscador de GIFs (Giphy) del modo /gif; también CLI JSON
 rolight-rofi    lanzador de la versión rofi
 rolight.rasi    tema de rofi
 cli.py          CLI headless (JSON) para asistentes de voz y SSH — ver cli.md
+cli.md          comandos y salidas del CLI headless
 ```
 
-Historial y caché: `~/.cache/rolight/` · Log: `~/.cache/rolight/rolight.log`
+Historial y caché: `~/.cache/rolight/` (incluye `gif/`) · Historial de GIFs:
+`~/.local/state/rolight/gif-history.json` · Log: `~/.cache/rolight/rolight.log`
+
+## CLI headless (voz / SSH)
+
+`cli.py` expone rolight sin GTK ni rofi y devuelve siempre JSON por stdout; sirve para
+asistentes de voz y sesiones SSH. Comandos: `apps`, `open`, `open-url`, `volume`, `media`,
+`window` y `lock` (con `--dry-run` donde aplica).
+
+```sh
+python3 cli.py apps
+python3 cli.py open zen --dry-run
+python3 cli.py volume status
+python3 cli.py window
+```
+
+Comandos, salidas y uso por SSH en [cli.md](cli.md).
 
 ## Licencia
 
@@ -372,7 +446,7 @@ Historial y caché: `~/.cache/rolight/` · Log: `~/.cache/rolight/rolight.log`
 
 ## Notificaciones
 
-El modo `n` (o `notificaciones …`, `dunst …`) muestra el historial de dunst con las
+El modo `/notif` (o `/notificaciones`, `/dunst`) muestra el historial de dunst con las
 **nuevas arriba**: `↵` copia el texto (útil cuando un aviso trae un comando o un error),
 `Ctrl+↵` lo borra. Arriba están silenciar/activar, **no molestar 1 hora** (se activan
 solas después) y limpiar el historial. Entrar al modo marca todo como visto.
@@ -395,7 +469,7 @@ notificación (una regla con `summary = "*"` y `script = …`).
 
 ## Sonido
 
-El modo `o` (o `audio …`, `sonido …`, `mic …`, `codec …`) pone arriba **lo que se está
+El modo `/audio` (o `/sonido`, `/mic`, `/codec`) pone arriba **lo que se está
 usando**: por dónde sale el sonido (volumen, codec si es Bluetooth y qué apps suenan) y qué
 micrófono está activo y quién lo usa. Debajo:
 
@@ -411,7 +485,7 @@ micrófono está activo y quién lo usa. Debajo:
 
 ## Música con minitone
 
-El modo `u` (o escribir `music jazz`, `radio …`, `música …`, `minitone …`) usa **minitone** como motor:
+El modo `/musica` (o `/music`, `/radio`, `/música`, `/minitone`) usa **minitone** como motor:
 busca en las mismas fuentes (Radio Browser, y YouTube con `yt <búsqueda>`), muestra tus
 favoritos y el historial de minitone, y si minitone está abierto controla su reproductor.
 Si no, levanta un `mpv` propio en segundo plano (`$XDG_RUNTIME_DIR/rolight-mpv.sock`).
@@ -429,3 +503,23 @@ También desde la terminal o un atajo de sway / módulo de waybar:
 ~/.config/rolight/music.py toggle         # next · prev · stop · vol+ · vol-
 ~/.config/rolight/music.py status --json  # para un módulo custom de waybar
 ```
+
+## GIFs (Giphy)
+
+El modo `/gif` (o `/gifs`, `/giphy`) busca en Giphy; con la búsqueda vacía muestra las
+tendencias. También se abre directo con `rolight gif` (por ejemplo con `Super+G` en sway
+o Hyprland).
+
+- **Clave:** gratis en <https://developers.giphy.com/dashboard/>; guardala en
+  `~/.config/rolight/giphy.env` como `GIPHY_API_KEY=…` o en la variable de entorno.
+  Sin clave, el modo ofrece abrir Giphy para sacar una o buscar en el navegador.
+- **Resultados:** miniaturas en cuadrícula (3 por fila); la elegida se anima y el resto
+  queda quieto mientras navegás con las flechas. Arriba aparecen los **más usados** (con
+  la búsqueda vacía) y las **búsquedas anteriores** que coinciden.
+- **Acciones:** `↵` descarga el GIF elegido y lo copia como archivo (`text/uri-list`),
+  listo para pegar como adjunto en Teams, Slack, WhatsApp Web, etc.; `Ctrl+↵` copia el
+  link de la página del GIF.
+- **Datos:** caché en `~/.cache/rolight/gif` e historial en
+  `~/.local/state/rolight/gif-history.json`.
+- **Dependencias:** `wl-copy` (paquete `wl-clipboard`, ya en la base); `wtype` ya viene
+  entre las dependencias opcionales de la versión GTK.
