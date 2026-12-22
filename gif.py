@@ -15,6 +15,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 import urllib.parse
 import urllib.request
 
@@ -78,10 +79,15 @@ def fetch(url, ext=".gif"):
     os.makedirs(CACHE, exist_ok=True)
     path = os.path.join(CACHE, hashlib.sha1(url.encode()).hexdigest()[:16] + ext)
     if not os.path.exists(path) or os.path.getsize(path) == 0:
-        tmp = path + ".part"
-        with open(tmp, "wb") as f:
-            f.write(_get(url, timeout=20))
-        os.replace(tmp, path)
+        # nombre temporal único: la animación y el copiado pueden bajar el mismo GIF a la vez
+        fd, tmp = tempfile.mkstemp(dir=CACHE, suffix=".part")
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(_get(url, timeout=20))
+            os.replace(tmp, path)
+        finally:
+            if os.path.exists(tmp):
+                os.unlink(tmp)
     return path
 
 
