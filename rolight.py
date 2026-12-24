@@ -32,6 +32,7 @@ os.environ["PATH"] = os.pathsep.join([os.path.expanduser("~/.local/bin"), os.pat
                                       os.path.expanduser("~/.opencode/bin"),
                                       os.environ.get("PATH", "")])
 import core  # noqa: E402
+import icons  # noqa: E402
 import music  # noqa: E402
 import notifs  # noqa: E402
 import audio  # noqa: E402
@@ -889,7 +890,7 @@ class Rolight:
             row.set_header(None)
 
     def _image(self, it):
-        size = 32
+        size = icons.ICON_SIZE
         if it.pixbuf_path:
             w, h = it.pix_size or (72, 48)
             pb = self.pix_cache.get((it.pixbuf_path, w, h))
@@ -901,17 +902,13 @@ class Rolight:
                 self.pix_cache[(it.pixbuf_path, w, h)] = pb
             if pb:
                 return Gtk.Image.new_from_pixbuf(pb)
-        icon = it.icon or "application-x-executable"
-        if isinstance(icon, Gio.Icon):
-            img = Gtk.Image.new_from_gicon(icon, Gtk.IconSize.DND)
-        elif icon.startswith("/"):
-            try:
-                img = Gtk.Image.new_from_pixbuf(
-                    GdkPixbuf.Pixbuf.new_from_file_at_scale(icon, size, size, True))
-            except GLib.Error:
-                img = Gtk.Image.new_from_icon_name("application-x-executable", Gtk.IconSize.DND)
-        else:
-            img = Gtk.Image.new_from_icon_name(icon, Gtk.IconSize.DND)
+        icon = it.icon or icons.ICON_FALLBACK
+        pb = icons.icon_pixbuf(icon, size)
+        if pb is None:
+            img = Gtk.Image()
+            img.set_size_request(size, size)
+            return img
+        img = Gtk.Image.new_from_pixbuf(pb)
         img.set_pixel_size(size)
         return img
 

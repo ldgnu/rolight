@@ -378,6 +378,11 @@ rolight (cerrar el daemon y volver a abrirlo) para que tome los cambios.
 El tema de íconos no se fuerza si `ROLIGHT_ICON_THEME` está vacío; definilo (por ejemplo
 `ROLIGHT_ICON_THEME=WhiteSur-dark`) si querés uno puntual.
 
+Los íconos de las filas se normalizan en `icons.py` a un canvas RGBA exacto de 32×32
+(`ICON_SIZE`) con el glifo escalado sin deformar y centrado en 28×28 (`ICON_CONTENT`),
+venga de nombre del tema, ruta absoluta o `Gio.Icon`; las miniaturas (portapapeles, GIFs)
+no se tocan.
+
 En `/acciones` también están los **temas de color** (Blade Runner 1982, Blade Runner
 2049, Blade Runner Joi, Matrix y blanco y negro). Llaman a
 `theme-apply --go <tema>` del sistema de temas `qwerty-themes` y avisan por notificación
